@@ -69,6 +69,13 @@ export async function fetchMyCooldowns() {
   return map
 }
 
+// ログイン中のアカウントが招待されているか
+export async function checkMember() {
+  const { data, error } = await supabase.rpc('is_member')
+  if (error) throw error
+  return Boolean(data)
+}
+
 export async function createPost(p) {
   const { data, error } = await supabase.rpc('create_post', {
     p_type: p.type,

@@ -97,7 +97,13 @@ stable
 security definer
 set search_path = public
 as $$
-  select exists (select 1 from public.members m where m.user_id = auth.uid());
+  -- メンバー表に載っているか、招待リストにメールアドレスがあれば参加者とみなす
+  -- （招待より先にアカウントを作った人も、招待した時点で見られるようにする）
+  select exists (select 1 from public.members m where m.user_id = auth.uid())
+      or exists (
+        select 1 from public.allowed_emails a
+        where lower(a.email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+      );
 $$;
 
 -- ───────────────────────── 3. RLS（行レベル保護） ─────────────────────────

@@ -221,10 +221,18 @@ export default function App({ session }) {
   // DB から読み込み、誰かの更新を受け取ったら読み直す
   async function reload() {
     try {
-      const [rows, cools] = await Promise.all([db.fetchPosts(), db.fetchMyCooldowns()])
+      const [rows, cools, member] = await Promise.all([
+        db.fetchPosts(),
+        db.fetchMyCooldowns(),
+        db.checkMember(),
+      ])
       setPosts(rows)
       setLastActionAt(cools)
-      setNetError('')
+      setNetError(
+        member
+          ? ''
+          : `このアカウント（${session?.user?.email || ''}）は招待リストに入っていないため、内容が表示されません。管理者に追加を依頼してください。`,
+      )
     } catch (err) {
       setNetError(db.errorMessage(err))
     } finally {
