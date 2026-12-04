@@ -14,7 +14,7 @@ import 'leaflet/dist/leaflet.css'
 import './App.css'
 import { initialPosts, TYPE_ORDER, TYPE_COLORS, TYPE_EMOJI, STATUS_META } from './data.js'
 
-const CENTER = [32.7995, 130.7165] // 熊本市中心部
+const CENTER = [35.1676, 136.9066] // 名古屋市中心部（栄・伏見あたり）
 
 // 現在地ボタンで寄せる倍率。縮尺バーが 50m を示す近さ
 const MY_POS_ZOOM = 18
