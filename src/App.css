@@ -2637,3 +2637,134 @@ textarea {
   border: 0;
   box-shadow: var(--float-shadow);
 }
+
+/* =====================================================================
+   更新の知らせ：橙（#F08A4B）
+   選択中（青緑）や営業状態（緑・黄・赤）とぶつけず、⚠️変化ありと同じ「変わった」の色にそろえる。
+   カード自体の影（危険地帯の赤枠など）を消さないよう、重ね板（::after）で光らせる。
+   ===================================================================== */
+
+.card {
+  position: relative;
+}
+
+.card-updated,
+.card-danger.card-updated {
+  animation: none;
+}
+
+.card-updated::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: rgba(240, 138, 75, 0.1); /* 光ったあとも、知らせが消えるまで淡い橙を残す */
+  box-shadow: inset 0 0 0 3px #f08a4b;
+  animation: update-glow 1.6s ease-out 3;
+}
+
+@keyframes update-glow {
+  0%   { background: rgba(240, 138, 75, 0.38); box-shadow: inset 0 0 0 5px #f08a4b; }
+  70%  { background: rgba(240, 138, 75, 0.1);  box-shadow: inset 0 0 0 3px #f08a4b; }
+  100% { background: rgba(240, 138, 75, 0.1);  box-shadow: inset 0 0 0 3px #f08a4b; }
+}
+
+.update-flag,
+.updated-note {
+  background: #f08a4b;
+  color: #2b2f36;
+  font-weight: 800;
+}
+
+/* ピン：橙の輪が広がる */
+.pin-updated {
+  border-color: #f08a4b !important;
+  animation: pin-update 1.3s ease-out 6;
+}
+
+@keyframes pin-update {
+  0%   { box-shadow: 0 0 0 0 rgba(240, 138, 75, 0.95); }
+  100% { box-shadow: 0 0 0 14px rgba(240, 138, 75, 0); }
+}
+
+/* 危険地帯は赤い二重の輪を残したまま、外側に橙を広げる */
+.pin-danger.pin-updated {
+  border-color: #9e2a35 !important;
+  animation: pin-update-danger 1.3s ease-out 6;
+}
+
+@keyframes pin-update-danger {
+  0% {
+    box-shadow: 0 0 0 3px #fbe3e4, 0 0 0 5px #e63946, 0 0 0 5px rgba(240, 138, 75, 0.95);
+  }
+  100% {
+    box-shadow: 0 0 0 3px #fbe3e4, 0 0 0 5px #e63946, 0 0 0 18px rgba(240, 138, 75, 0);
+  }
+}
+
+/* 動きを減らす設定では点滅させず、淡い橙と枠だけを出す */
+@media (prefers-reduced-motion: reduce) {
+  .card-updated::after,
+  .pin-updated,
+  .pin-danger.pin-updated {
+    animation: none;
+  }
+}
+
+/* =====================================================================
+   危険地帯の縁取り：警戒色（黄と黒の斜めじま）
+   中身の面は赤のまま、縁の部分にだけしまを敷く（角丸でもしまが角に沿う）
+   ===================================================================== */
+
+:root {
+  --hazard: repeating-linear-gradient(-45deg, #e9c46a 0 5px, #2b2f36 5px 10px);
+}
+
+/* 地図のピン */
+.pin-danger {
+  border: 5px solid transparent !important;
+  background: linear-gradient(#e63946, #e63946) padding-box, var(--hazard) border-box !important;
+  box-shadow: none;
+}
+
+.pin-danger.pin-selected {
+  box-shadow: 0 0 0 4px var(--sub);
+}
+
+.pin-danger.pin-updated {
+  border-color: transparent !important;
+  animation: pin-update 1.3s ease-out 6;
+}
+
+/* 一覧のアイコン */
+.icon-danger {
+  border: 4px solid transparent !important;
+  background: linear-gradient(#e63946, #e63946) padding-box, var(--hazard) border-box !important;
+  box-shadow: none;
+}
+
+/* 危険地帯のカード：枠全体をしまにする（左端の状態の色帯もしまに置き換える） */
+.card-danger,
+.card-danger:hover {
+  border: 5px solid transparent;
+  border-left-width: 8px;
+  background: linear-gradient(var(--paper), var(--paper)) padding-box, var(--hazard) border-box;
+  box-shadow: none;
+}
+
+.card-danger:hover {
+  background: linear-gradient(var(--sub-pale), var(--sub-pale)) padding-box, var(--hazard) border-box;
+}
+
+.card-danger.card-selected,
+.card-danger.card-selected:hover {
+  background: linear-gradient(var(--sub), var(--sub)) padding-box, var(--hazard) border-box;
+}
+
+.map-popup .card-danger,
+.map-popup .card-danger.card-selected {
+  border: 5px solid transparent;
+  border-left-width: 8px;
+  background: linear-gradient(var(--paper), var(--paper)) padding-box, var(--hazard) border-box;
+  box-shadow: var(--float-shadow);
+}
