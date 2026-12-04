@@ -42,7 +42,7 @@ function pinIcon(post, selected, updated) {
   }`
   return L.divIcon({
     className: 'pin-wrap',
-    html: `<div class="${cls}" style="border-color:${TYPE_COLORS[post.type] || '#5f6b7a'}"><span class="pin-emoji" role="img" aria-label="${post.type}">${TYPE_EMOJI[post.type] || '📍'}</span></div>`,
+    html: `<div class="${cls}" style="background:${TYPE_COLORS[post.type] || '#5f6b7a'};border-color:${TYPE_COLORS[post.type] || '#5f6b7a'}"><span class="pin-emoji" role="img" aria-label="${post.type}">${TYPE_EMOJI[post.type] || '📍'}</span></div>`,
     iconSize: [40, 40],
     iconAnchor: [20, 20],
   })
@@ -636,11 +636,11 @@ export default function App({ session }) {
         <div className="card-upper">
           <div
             className="card-icon"
-            style={{ borderColor: TYPE_COLORS[p.type] }}
+            style={{ background: TYPE_COLORS[p.type], borderColor: TYPE_COLORS[p.type] }}
             role="img"
             aria-label={p.type}
           >
-            {TYPE_EMOJI[p.type]}
+            <span className="icon-glyph">{TYPE_EMOJI[p.type]}</span>
           </div>
           <div className="card-main">
             <div className="card-top">

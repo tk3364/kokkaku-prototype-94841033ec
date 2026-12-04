@@ -1670,3 +1670,14 @@ body {
 .board-line {
   word-break: auto-phrase;
 }
+
+/* ---------- アイコンはジャンル色のベタ塗り ---------- */
+/* 色面の上でも絵文字が沈まないよう、白い縁取りを付ける */
+.icon-glyph,
+.pin-emoji {
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);
+}
+
+.card-icon {
+  border-width: 0;
+}
