@@ -45,7 +45,7 @@ function pinIcon(post, selected, updated) {
   }${updated ? ' pin-updated' : ''}`
   return L.divIcon({
     className: 'pin-wrap',
-    html: `<div class="${cls}" style="background:${iconFill(post.type)};border-color:${iconEdge(post.type)}"><span class="pin-emoji" role="img" aria-label="${post.type}">${TYPE_EMOJI[post.type] || '📍'}</span></div>`,
+    html: `<div class="${cls}" style="background:${iconFill(post.type)};border-color:${danger ? iconEdge(post.type) : iconFill(post.type)}"><span class="pin-emoji" role="img" aria-label="${post.type}">${TYPE_EMOJI[post.type] || '📍'}</span></div>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
   })
