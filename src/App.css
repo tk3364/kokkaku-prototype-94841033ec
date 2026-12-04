@@ -2768,3 +2768,16 @@ textarea {
   background: linear-gradient(var(--paper), var(--paper)) padding-box, var(--hazard) border-box;
   box-shadow: var(--float-shadow);
 }
+
+/* 選択中のピン：縁取りや輪はやめ、少し大きくして影を落とすだけにする */
+.pin-selected,
+.pin-danger.pin-selected {
+  transform: scale(1.3);
+  border-color: transparent !important; /* 縁の部分に塗りがそのまま見える */
+  box-shadow: 0 6px 14px rgba(29, 53, 87, 0.38);
+}
+
+/* 選択中でも、更新の知らせ（橙）は出す */
+.pin-selected.pin-updated {
+  border-color: #f08a4b !important;
+}
