@@ -1,0 +1,111 @@
+// データの出し入れをここに集約する。
+// 環境変数が未設定なら「お試しモード」としてメモリ上のダミーで動く（今までと同じ挙動）。
+import { createClient } from '@supabase/supabase-js'
+
+const url = import.meta.env.VITE_SUPABASE_URL
+const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+
+export const isLive = Boolean(url && anonKey)
+export const supabase = isLive ? createClient(url, anonKey) : null
+
+// DB の列名（snake_case）を画面側の名前（camelCase）に直す
+function toPost(row, comments) {
+  return {
+    id: row.id,
+    type: row.type,
+    brand: row.brand || '',
+    name: row.name,
+    area: row.area || '',
+    body: row.body,
+    lat: row.lat,
+    lng: row.lng,
+    isPublic: row.is_public,
+    status: row.status || 'ok',
+    confirmCount: row.confirm_count || 0,
+    lastConfirmedAt: row.last_confirmed_at ? Date.parse(row.last_confirmed_at) : null,
+    changeCount: row.change_count || 0,
+    lastChangedAt: row.last_changed_at ? Date.parse(row.last_changed_at) : null,
+    reportCount: row.report_count || 0,
+    createdAt: Date.parse(row.created_at),
+    comments: comments || [],
+  }
+}
+
+function toComment(row) {
+  return { id: row.id, text: row.text, createdAt: Date.parse(row.created_at) }
+}
+
+export async function fetchPosts() {
+  const [{ data: posts, error: e1 }, { data: comments, error: e2 }] = await Promise.all([
+    supabase.from('posts').select('*'),
+    supabase.from('comments').select('*').order('created_at', { ascending: true }),
+  ])
+  if (e1) throw e1
+  if (e2) throw e2
+  const byPost = new Map()
+  for (const c of comments || []) {
+    if (!byPost.has(c.post_id)) byPost.set(c.post_id, [])
+    byPost.get(c.post_id).push(toComment(c))
+  }
+  return (posts || []).map((p) => toPost(p, byPost.get(p.id)))
+}
+
+// 誰かの投稿・書き込みを受け取ったら onChange を呼ぶ
+export function subscribe(onChange) {
+  const ch = supabase
+    .channel('board')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'comments' }, onChange)
+    .subscribe()
+  return () => supabase.removeChannel(ch)
+}
+
+// この端末のユーザーが5分以内に操作した項目（`postId:kind` -> 時刻）
+export async function fetchMyCooldowns() {
+  const { data, error } = await supabase.rpc('my_recent_actions')
+  if (error) throw error
+  const map = {}
+  for (const a of data || []) map[`${a.post_id}:${a.kind}`] = Date.parse(a.created_at)
+  return map
+}
+
+export async function createPost(p) {
+  const { data, error } = await supabase.rpc('create_post', {
+    p_type: p.type,
+    p_brand: p.brand,
+    p_name: p.name,
+    p_area: p.area,
+    p_body: p.body,
+    p_lat: p.lat,
+    p_lng: p.lng,
+    p_is_public: p.isPublic,
+    p_status: p.status,
+  })
+  if (error) throw error
+  return data // 投稿 id（統合された場合は既存の id）
+}
+
+export async function reactPost(postId, kind) {
+  const { data, error } = await supabase.rpc('react_post', { p_post: postId, p_kind: kind })
+  if (error) throw error
+  return data // 'ok' | 'deleted'
+}
+
+export async function setPostStatus(postId, status) {
+  const { error } = await supabase.rpc('set_post_status', { p_post: postId, p_status: status })
+  if (error) throw error
+}
+
+export async function addComment(postId, text) {
+  const { error } = await supabase.rpc('add_comment', { p_post: postId, p_text: text })
+  if (error) throw error
+}
+
+// エラーを日本語にする
+export function errorMessage(err) {
+  const m = String(err?.message || err)
+  if (m.includes('cooldown')) return '同じ項目の操作は5分に1回です'
+  if (m.includes('not_a_member')) return 'このアカウントは招待されていません'
+  if (m.includes('empty_text')) return '内容が空です'
+  return '通信に失敗しました。もう一度お試しください'
+}

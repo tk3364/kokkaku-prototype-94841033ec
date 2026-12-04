@@ -1015,3 +1015,145 @@ body {
     width: auto;
   }
 }
+
+/* ---------- ログイン画面・通信まわり ---------- */
+
+.boot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-size: 14px;
+  color: #8a837a;
+}
+
+.login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  padding: 24px 16px;
+  background: #f2f0ec;
+}
+
+.login-box {
+  width: 100%;
+  max-width: 380px;
+  background: #fff;
+  border: 2.5px solid #e4e2dd;
+  border-radius: 14px;
+  padding: 26px 22px;
+}
+
+.login-title {
+  font-size: 19px;
+  font-weight: 800;
+  color: #26221e;
+}
+
+.login-lead {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #5f594f;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 18px;
+}
+
+.login-form input {
+  font-size: 15px; /* 16px未満だとiOSで拡大するため大きめ */
+  padding: 12px;
+  border: 1.5px solid #ddd9d2;
+  border-radius: 9px;
+}
+
+.login-form button {
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff;
+  background: #e8590c;
+  border: none;
+  border-radius: 9px;
+  padding: 13px;
+  cursor: pointer;
+}
+
+.login-form button:disabled {
+  background: #d8d3cb;
+  cursor: not-allowed;
+}
+
+.login-error {
+  font-size: 12px;
+  color: #a12626;
+}
+
+.login-sent {
+  margin-top: 18px;
+  padding: 16px;
+  background: #f0f6fc;
+  border-radius: 10px;
+}
+
+.login-sent-main {
+  font-size: 14px;
+  font-weight: 800;
+  color: #1d6fb8;
+}
+
+.login-sent-sub {
+  margin-top: 7px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #5f594f;
+}
+
+.login-retry {
+  margin-top: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #5f594f;
+  background: #fff;
+  border: 1.5px solid #ddd9d2;
+  border-radius: 999px;
+  padding: 7px 13px;
+  cursor: pointer;
+}
+
+.login-note {
+  margin-top: 16px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #a09a90;
+}
+
+.signout {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #5f594f;
+  background: #fff;
+  border: 1.5px solid #ddd9d2;
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.signout:hover {
+  border-color: #b8b2a8;
+}
+
+.net-error {
+  font-size: 11px;
+  font-weight: 700;
+  color: #a12626;
+  background: #fbeeee;
+  border-radius: 999px;
+  padding: 3px 9px;
+  cursor: pointer;
+}

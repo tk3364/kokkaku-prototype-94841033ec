@@ -13,6 +13,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import './App.css'
 import { initialPosts, TYPE_ORDER, TYPE_COLORS, TYPE_EMOJI, STATUS_META } from './data.js'
+import * as db from './db.js'
 
 const CENTER = [35.1676, 136.9066] // 名古屋市中心部（栄・伏見あたり）
 
@@ -146,8 +147,11 @@ function MapClickPicker({ enabled, onPick }) {
   return null
 }
 
-export default function App() {
-  const [posts, setPosts] = useState(initialPosts)
+export default function App({ session }) {
+  // 本番は空から始めて DB を読む。お試しモードはダミーをそのまま使う
+  const [posts, setPosts] = useState(db.isLive ? [] : initialPosts)
+  const [loading, setLoading] = useState(db.isLive)
+  const [netError, setNetError] = useState('')
   const [selectedId, setSelectedId] = useState(null)
   const [filterType, setFilterType] = useState(null) // null=すべて。一覧と地図の両方に効く
   const [sortMode, setSortMode] = useState('new')
@@ -157,6 +161,27 @@ export default function App() {
   const [mergedNote, setMergedNote] = useState('') // 統合したときの案内
   const [lastActionAt, setLastActionAt] = useState({}) // `postId:項目` -> この端末で最後に操作した時刻
   const [, setNowTick] = useState(Date.now())
+
+  // DB から読み込み、誰かの更新を受け取ったら読み直す
+  async function reload() {
+    try {
+      const [rows, cools] = await Promise.all([db.fetchPosts(), db.fetchMyCooldowns()])
+      setPosts(rows)
+      setLastActionAt(cools)
+      setNetError('')
+    } catch (err) {
+      setNetError(db.errorMessage(err))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!db.isLive) return
+    reload()
+    return db.subscribe(() => reload())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // 残り時間表示と時刻ラベルを更新するための定期再描画
   useEffect(() => {
@@ -369,6 +394,19 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pane])
 
+  // DB へ書き込み、成功したら読み直す。失敗したら理由を画面に出す
+  async function runLive(id, kind, fn) {
+    markAction(id, kind) // 連打を止めるため先に印を付ける
+    try {
+      await fn()
+      setNetError('')
+      await reload()
+    } catch (err) {
+      setNetError(db.errorMessage(err))
+      await reload()
+    }
+  }
+
   function markAction(id, kind) {
     setLastActionAt((m) => ({ ...m, [`${id}:${kind}`]: Date.now() }))
   }
@@ -377,6 +415,7 @@ export default function App() {
   function confirmPost(e, id) {
     e.stopPropagation() // カードの選択切替やピン移動を起こさない
     if (cooldownRemaining(id, 'keep') > 0) return
+    if (db.isLive) return runLive(id, 'keep', () => db.reactPost(id, 'keep'))
     setPosts((prev) =>
       prev.map((p) =>
         p.id === id
@@ -391,6 +430,7 @@ export default function App() {
   function reportChange(e, id) {
     e.stopPropagation()
     if (cooldownRemaining(id, 'change') > 0) return
+    if (db.isLive) return runLive(id, 'change', () => db.reactPost(id, 'change'))
     setPosts((prev) =>
       prev.map((p) =>
         p.id === id
@@ -404,6 +444,7 @@ export default function App() {
   // 営業状態の変更（プルダウン）。項目「状態変更」として5分に1回
   function changeStatus(id, status) {
     if (cooldownRemaining(id, 'status') > 0) return
+    if (db.isLive) return runLive(id, 'status', () => db.setPostStatus(id, status))
     setPosts((prev) => prev.map((p) => (p.id === id ? { ...p, status } : p)))
     markAction(id, 'status')
   }
@@ -412,6 +453,11 @@ export default function App() {
     if (!commentDraft || !commentDraft.text.trim()) return
     const { postId, text } = commentDraft
     if (cooldownRemaining(postId, 'comment') > 0) return
+    if (db.isLive) {
+      setCommentDraft(null)
+      runLive(postId, 'comment', () => db.addComment(postId, text))
+      return
+    }
     setPosts((prev) =>
       prev.map((p) =>
         p.id === postId
@@ -433,6 +479,12 @@ export default function App() {
   function reportPost(e, id) {
     e.stopPropagation()
     if (cooldownRemaining(id, 'report') > 0) return
+    if (db.isLive) {
+      return runLive(id, 'report', async () => {
+        const r = await db.reactPost(id, 'report')
+        if (r === 'deleted' && selectedId === id) setSelectedId(null)
+      })
+    }
     const target = posts.find((p) => p.id === id)
     const newCount = (target?.reportCount || 0) + 1
     if (newCount > 3) {
@@ -477,6 +529,29 @@ export default function App() {
       comments: [],
       reportCount: 0,
     }
+    if (db.isLive) {
+      setForm(null)
+      setFilterType(null)
+      ;(async () => {
+        try {
+          const before = posts.length
+          const id = await db.createPost(p)
+          await reload()
+          setSelectedId(id)
+          // 件数が増えていなければ既存の投稿に統合された
+          setMergedNote(
+            posts.length === before && posts.some((q) => q.id === id)
+              ? '同じ場所の投稿があったので、その掲示板に書き込みました'
+              : '',
+          )
+          setNetError('')
+        } catch (err) {
+          setNetError(db.errorMessage(err))
+        }
+      })()
+      return
+    }
+
     // 同じ場所・同じジャンルの投稿が既にあれば、新規に立てず書き込みとして足す
     const dup = findDuplicate(p)
     if (dup) {
@@ -672,6 +747,15 @@ export default function App() {
         <h1 className="header-title">
           ご近所情報ボード <span className="proto-tag">骨格プロトタイプ</span>
         </h1>
+        {db.isLive && session && (
+          <button
+            className="signout"
+            title={session.user?.email || ''}
+            onClick={() => db.supabase.auth.signOut()}
+          >
+            ログアウト
+          </button>
+        )}
       </header>
 
       <nav className="tabs">
@@ -727,6 +811,12 @@ export default function App() {
             </span>
           </div>
           <div className="list-sub">
+            {loading && <span className="sort-warn">読み込んでいます…</span>}
+            {netError && (
+              <span className="net-error" onClick={() => setNetError('')}>
+                ⚠️ {netError}
+              </span>
+            )}
             {mergedNote && (
               <span className="merged-note" onClick={() => setMergedNote('')}>
                 🔗 {mergedNote}
