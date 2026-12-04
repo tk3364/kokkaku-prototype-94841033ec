@@ -52,15 +52,17 @@ export const STATUS_META = {
   closed: { label: '休止・閉鎖', dot: '#E63946', text: '#9E2A35' },
 }
 
-// 色は「系統」の補助表示のみ（色だけに意味を持たせない）
-const COLOR_WATER = '#1d7fd6' // 水：給水・井戸水
-const COLOR_FOOD = '#2f9e5f' // 食：スーパー・コンビニ・飲食店・炊き出し
-const COLOR_HYGIENE = '#7048b8' // 衛生：トイレ・ランドリー・温浴
-const COLOR_MEDICAL = '#c92a2a' // 医療：病院
-const COLOR_MONEY = '#9a6700' // 燃料・お金：ガソリン・ATM
-const COLOR_SUPPLY = '#0b7285' // 物資
-const COLOR_STAY = '#5f6b7a' // 滞在：宿泊・避難所
-const COLOR_DANGER = '#b02020' // 危険：近づかない方がよい場所
+// 色は「系統」の補助表示（意味の主役は絵文字＋文字）。拡張パレットから系統ごとに1色ずつ割り当てる。
+// 赤の系統は危険地帯だけに使い、いちばん目立たせる。
+// 塗りは各系統の基本段、ピンの縁は同じ系統の濃い段。
+const COLOR_WATER = '#457B9D' // 水：給水・井戸水（紺の中段）
+const COLOR_FOOD = '#6A9F76' // 食：スーパー・コンビニ・飲食店・炊き出し（緑）
+const COLOR_HYGIENE = '#5FA8AB' // 衛生：トイレ・ランドリー・温浴（青緑）
+const COLOR_MEDICAL = '#1D3557' // 医療：病院（紺の濃い段）
+const COLOR_MONEY = '#E9C46A' // 燃料・お金：ガソリン・ATM（黄）
+const COLOR_SUPPLY = '#F08A4B' // 物資（橙）
+const COLOR_STAY = '#6C7A80' // 滞在：宿泊・避難所（灰）
+const COLOR_DANGER = '#E63946' // 危険：近づかない方がよい場所（赤・最優先）
 
 export const TYPE_COLORS = {
   スーパー: COLOR_FOOD,
@@ -80,6 +82,22 @@ export const TYPE_COLORS = {
   避難所: COLOR_STAY,
   危険地帯: COLOR_DANGER,
 }
+
+// ピンの縁（同じ系統の濃い段）。地図の上で輪郭をはっきりさせる
+const EDGE = {
+  [COLOR_WATER]: '#1D3557',
+  [COLOR_FOOD]: '#3D6647',
+  [COLOR_HYGIENE]: '#2F6F73',
+  [COLOR_MEDICAL]: '#2B2F36',
+  [COLOR_MONEY]: '#A38A3B',
+  [COLOR_SUPPLY]: '#A8552E',
+  [COLOR_STAY]: '#2B2F36',
+  [COLOR_DANGER]: '#9E2A35',
+}
+
+export const TYPE_EDGES = Object.fromEntries(
+  Object.entries(TYPE_COLORS).map(([type, color]) => [type, EDGE[color]]),
+)
 
 const now = Date.now()
 const ago = (min) => now - min * 60000

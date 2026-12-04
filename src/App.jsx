@@ -12,7 +12,7 @@ import {
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import './App.css'
-import { initialPosts, TYPE_ORDER, TYPE_EMOJI, STATUS_META } from './data.js'
+import { initialPosts, TYPE_ORDER, TYPE_EMOJI, TYPE_COLORS, TYPE_EDGES, STATUS_META } from './data.js'
 import * as db from './db.js'
 
 const CENTER = [35.1676, 136.9066] // 名古屋市中心部（栄・伏見あたり）
@@ -36,15 +36,18 @@ function timeLabel(t) {
 }
 
 function pinIcon(post, selected, updated) {
-  const closed = post.status === 'closed'
-  const cls = `pin${selected ? ' pin-selected' : ''}${closed ? ' pin-closed' : ''}${
-    updated ? ' pin-updated' : ''
-  }`
+  const danger = post.type === DANGER
+  // 危険地帯の「休止・閉鎖」は通行止めの意味なので、薄くせずに目立たせたままにする
+  const closed = post.status === 'closed' && !danger
+  const size = danger ? 50 : 40
+  const cls = `pin${danger ? ' pin-danger' : ''}${selected ? ' pin-selected' : ''}${
+    closed ? ' pin-closed' : ''
+  }${updated ? ' pin-updated' : ''}`
   return L.divIcon({
     className: 'pin-wrap',
-    html: `<div class="${cls}" style="background:${iconFill(post.type)};border-color:${iconFill(post.type)}"><span class="pin-emoji" role="img" aria-label="${post.type}">${TYPE_EMOJI[post.type] || '📍'}</span></div>`,
-    iconSize: [40, 40],
-    iconAnchor: [20, 20],
+    html: `<div class="${cls}" style="background:${iconFill(post.type)};border-color:${iconEdge(post.type)}"><span class="pin-emoji" role="img" aria-label="${post.type}">${TYPE_EMOJI[post.type] || '📍'}</span></div>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
   })
 }
 
@@ -95,9 +98,15 @@ const SORT_OPTIONS = [
 
 const STATUS_RANK = { ok: 0, limited: 1, closed: 2 }
 
-// アイコンとピンの塗り。パレットに絞るため、危険地帯だけ赤・他は紺にする
+// アイコンとピンの塗りは系統の色。危険地帯は赤でいちばん目立たせる
+const DANGER = '危険地帯'
+
 function iconFill(type) {
-  return type === '危険地帯' ? '#E63946' : '#1D3557'
+  return TYPE_COLORS[type] || '#6C7A80'
+}
+
+function iconEdge(type) {
+  return TYPE_EDGES[type] || '#2B2F36'
 }
 
 // 最終更新＝いちばん新しい書き込みの時刻（書き込みが無ければ投稿時刻）
@@ -640,7 +649,7 @@ export default function App({ session }) {
       >
         <div className="card-upper">
           <div
-            className="card-icon"
+            className={`card-icon${p.type === DANGER ? ' icon-danger' : ''}`}
             style={{ background: iconFill(p.type), borderColor: iconFill(p.type) }}
             role="img"
             aria-label={p.type}
@@ -932,7 +941,7 @@ export default function App({ session }) {
                   key={p.id}
                   position={[p.lat, p.lng]}
                   icon={pinIcon(p, p.id === selectedId, isUpdated(p.id))}
-                  zIndexOffset={p.id === selectedId ? 1000 : 0}
+                  zIndexOffset={p.id === selectedId ? 1000 : p.type === DANGER ? 600 : 0}
                   eventHandlers={{ click: () => setSelectedId(p.id) }}
                 >
                   <Tooltip>

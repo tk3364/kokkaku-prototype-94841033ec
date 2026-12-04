@@ -2367,3 +2367,71 @@ textarea {
 .board-scroll {
   border-left-color: var(--hair);
 }
+
+/* ---------- 系統ごとの色分け：危険地帯をいちばん目立たせる ---------- */
+
+/* ピンは同じ系統の濃い段で縁取る（白い縁取りは使わない） */
+.pin {
+  border-width: 2px;
+}
+
+/* 危険地帯：ひと回り大きく、赤の淡い段と赤の二重の輪 */
+.pin-danger {
+  width: 50px;
+  height: 50px;
+  border-radius: 11px;
+  border-width: 3px;
+  box-shadow: 0 0 0 3px #fbe3e4, 0 0 0 5px #e63946;
+}
+
+.pin-danger .pin-emoji {
+  font-size: 26px;
+}
+
+.pin-danger.pin-selected {
+  box-shadow: 0 0 0 3px #fbe3e4, 0 0 0 5px #e63946, 0 0 0 9px var(--sub);
+}
+
+/* 一覧のアイコンも危険地帯だけ輪を付ける */
+.icon-danger {
+  box-shadow: 0 0 0 3px #fbe3e4, 0 0 0 5px #e63946;
+}
+
+/* ---------- リアクションのカラー化：系統の淡い段に濃い段の文字 ---------- */
+
+.react-keep {
+  background: #e8f4e8;
+  color: #3d6647;
+}
+
+.react-change {
+  background: #fceadb;
+  color: #a8552e;
+}
+
+.react-report {
+  background: #fbe3e4;
+  color: #9e2a35;
+}
+
+.react-keep:hover {
+  background: #3d6647;
+  color: #fff;
+}
+
+.react-change:hover {
+  background: #a8552e;
+  color: #fff;
+}
+
+.react-report:hover {
+  background: #9e2a35;
+  color: #fff;
+}
+
+/* 押せない間は色を抜く */
+.react-btn:disabled,
+.react-btn:disabled:hover {
+  background: transparent;
+  color: #8fb3cc;
+}
