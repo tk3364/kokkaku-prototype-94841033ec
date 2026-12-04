@@ -1468,11 +1468,7 @@ body {
   background: var(--hair);
 }
 
-/* ---------- 地図：地図面はモノクロにして、ピンの色だけを立たせる ---------- */
-
-.map-pane .leaflet-tile-pane {
-  filter: grayscale(1) contrast(1.04) brightness(1.03);
-}
+/* ---------- 地図：地図面はカラーのまま。ピンは四角＋黒罫で地図から浮かせる ---------- */
 
 .pin {
   border-radius: 0;
