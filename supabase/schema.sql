@@ -289,3 +289,30 @@ $$;
 -- 更新をリアルタイムで配信する
 alter publication supabase_realtime add table public.posts;
 alter publication supabase_realtime add table public.comments;
+
+-- ───────────────── 5. 権限（必要な分だけ明示的に与える） ─────────────────
+-- 「Grant API access to new tables automatically」をONにしてもOFFにしても同じ結果になるよう、
+-- ここで権限を決め直す。ログインしていない人（anon）には何も触らせない。
+
+revoke all on public.posts, public.comments, public.members, public.actions, public.allowed_emails from anon;
+revoke all on public.actions, public.allowed_emails from authenticated;
+
+grant usage on schema public to authenticated;
+grant select on public.posts, public.comments, public.members to authenticated;
+
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+revoke execute on function public.is_member() from public, anon;
+revoke execute on function public.check_cooldown(uuid, text) from public, anon;
+revoke execute on function public.create_post(text, text, text, text, text, double precision, double precision, boolean, text) from public, anon;
+revoke execute on function public.react_post(uuid, text) from public, anon;
+revoke execute on function public.set_post_status(uuid, text) from public, anon;
+revoke execute on function public.add_comment(uuid, text) from public, anon;
+revoke execute on function public.my_recent_actions() from public, anon;
+
+grant execute on function public.is_member() to authenticated;
+grant execute on function public.check_cooldown(uuid, text) to authenticated;
+grant execute on function public.create_post(text, text, text, text, text, double precision, double precision, boolean, text) to authenticated;
+grant execute on function public.react_post(uuid, text) to authenticated;
+grant execute on function public.set_post_status(uuid, text) to authenticated;
+grant execute on function public.add_comment(uuid, text) to authenticated;
+grant execute on function public.my_recent_actions() to authenticated;
