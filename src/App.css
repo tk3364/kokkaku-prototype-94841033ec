@@ -2226,3 +2226,144 @@ textarea {
   0%, 100% { box-shadow: 0 0 0 0 rgba(168, 218, 220, 0.9); }
   50%      { box-shadow: 0 0 0 10px rgba(168, 218, 220, 0); }
 }
+
+/* =====================================================================
+   拡張パレット（7系統×4段階）— 色はすべてこの中から選ぶ
+     赤   #9E2A35 #E63946 #F2878F #FBE3E4
+     橙   #A8552E #F08A4B #F6B98F #FCEADB
+     黄   #A38A3B #E9C46A #F3DDA5 #FAF3DE
+     緑   #3D6647 #6A9F76 #B4D6B9 #E8F4E8
+     青緑 #2F6F73 #5FA8AB #A8DADC #E3F3F3
+     紺   #1D3557 #457B9D #8FB3CC #DCE8F0
+     灰   #2B2F36 #6C7A80 #C9D3D0 #F1FAEE
+   文字の載る面は、白文字なら濃い段、濃い文字なら明るい段と組み、読みやすさを保つ
+   ===================================================================== */
+
+:root {
+  --ink: #1d3557;
+  --paper: #f1faee;
+  --mute: #6c7a80;
+  --hair: #c9d3d0;
+  --swiss-red: #e63946;
+  --swiss-red-dark: #9e2a35;
+  --sub: #a8dadc;
+  --sub-pale: #e3f3f3;
+  --navy-pale: #dce8f0;
+  --st-ok: #6a9f76;
+  --st-limited: #e9c46a;
+  --st-closed: #e63946;
+}
+
+/* 営業状態のラベル：白文字は濃い段、濃い文字は明るい段に載せる */
+.status-badge.st-ok {
+  background: #3d6647;
+  color: #fff;
+}
+
+.status-badge.st-limited {
+  background: #e9c46a;
+  color: #2b2f36;
+}
+
+.status-badge.st-closed {
+  background: #9e2a35;
+  color: #fff;
+}
+
+.status-option.st-ok.status-option-active {
+  background: #3d6647;
+  border-color: #3d6647;
+  color: #fff;
+}
+
+.status-option.st-limited.status-option-active {
+  background: #e9c46a;
+  border-color: #e9c46a;
+  color: #2b2f36;
+}
+
+.status-option.st-closed.status-option-active {
+  background: #9e2a35;
+  border-color: #9e2a35;
+  color: #fff;
+}
+
+/* 行のホバーと選択は青緑の淡い段 */
+.card-st-ok:hover,
+.card-st-limited:hover,
+.card-st-closed:hover {
+  background: var(--sub-pale);
+}
+
+.card-selected,
+.card-selected:hover {
+  background: var(--sub-pale);
+}
+
+/* 補助の札：紺の淡い段 */
+.title-dist,
+.merged-note {
+  background: var(--navy-pale);
+  color: var(--ink);
+}
+
+.update-flag,
+.updated-note {
+  background: var(--sub);
+  color: var(--ink);
+}
+
+/* 通信エラーは赤の淡い段＋濃い赤の文字 */
+.net-error {
+  background: #fbe3e4;
+  color: #9e2a35;
+}
+
+.sort-warn {
+  color: #a8552e;
+}
+
+.pos-ok {
+  color: #3d6647;
+}
+
+.pos-none {
+  color: #9e2a35;
+}
+
+/* 投稿場所の仮ピンは橙（危険地帯の赤と区別する） */
+.pin-draft {
+  background: #fceadb !important;
+  color: #a8552e;
+  border-color: #f08a4b;
+}
+
+/* 押せないときの文字 */
+.react-btn:disabled,
+.react-btn:disabled:hover {
+  color: #8fb3cc;
+}
+
+.comment-send:disabled,
+.submit-button:disabled,
+.login-form button:disabled {
+  background: var(--hair);
+  color: var(--mute);
+}
+
+/* 押したときの面 */
+.fab-locate:hover,
+.use-mypos:hover,
+.leaflet-bar a:hover {
+  background: var(--navy-pale);
+}
+
+.fab:hover,
+.popup-close:hover,
+.login-form button:hover:not(:disabled) {
+  background: var(--swiss-red-dark);
+}
+
+.board-scroll {
+  border-left-color: var(--hair);
+}

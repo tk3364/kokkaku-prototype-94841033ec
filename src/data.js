@@ -47,9 +47,9 @@ export const TYPE_EMOJI = {
 
 // 営業状態。色だけに頼らず「●＋文字ラベル」で必ず表示する
 export const STATUS_META = {
-  ok: { label: '営業中・利用可', dot: '#2f9e5f', text: '#2f7d4f' },
-  limited: { label: '制限あり', dot: '#e6a700', text: '#9a6700' },
-  closed: { label: '休止・閉鎖', dot: '#c92a2a', text: '#a12626' },
+  ok: { label: '営業中・利用可', dot: '#6A9F76', text: '#3D6647' },
+  limited: { label: '制限あり', dot: '#E9C46A', text: '#A38A3B' },
+  closed: { label: '休止・閉鎖', dot: '#E63946', text: '#9E2A35' },
 }
 
 // 色は「系統」の補助表示のみ（色だけに意味を持たせない）
