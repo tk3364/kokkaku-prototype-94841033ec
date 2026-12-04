@@ -1671,12 +1671,7 @@ body {
   word-break: auto-phrase;
 }
 
-/* ---------- アイコンはジャンル色のベタ塗り ---------- */
-/* 色面の上でも絵文字が沈まないよう、白い縁取りを付ける */
-.icon-glyph,
-.pin-emoji {
-  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);
-}
+/* ---------- アイコンはベタ塗り ---------- */
 
 .card-icon {
   border-width: 0;
@@ -2207,4 +2202,27 @@ textarea {
   .card:nth-child(odd) {
     border-right: 1px solid var(--ink);
   }
+}
+
+/* アイコンとピンは角丸（その他の面は四角のまま） */
+.card-icon {
+  border-radius: 12px;
+}
+
+.pin {
+  border-radius: 9px;
+}
+
+/* ピンの白い縁取りはなし。選択中は水色の枠（一覧の選択と同じ色）で示す */
+.pin {
+  box-shadow: none;
+}
+
+.pin-selected {
+  box-shadow: 0 0 0 4px var(--sub);
+}
+
+@keyframes pin-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(168, 218, 220, 0.9); }
+  50%      { box-shadow: 0 0 0 10px rgba(168, 218, 220, 0); }
 }
