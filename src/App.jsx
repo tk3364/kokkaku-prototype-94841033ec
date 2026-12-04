@@ -842,7 +842,7 @@ export default function App({ session }) {
                 title="ジャンルで絞り込めます"
                 onChange={(e) => changeFilter(e.target.value || null)}
               >
-                <option value="">🗂️ すべてのジャンル</option>
+                <option value="">🗂️ 全ジャンル</option>
                 {TYPE_ORDER.map((t) => (
                   <option key={t} value={t}>
                     {TYPE_EMOJI[t]} {t}
