@@ -2781,3 +2781,23 @@ textarea {
 .pin-selected.pin-updated {
   border-color: #f08a4b !important;
 }
+
+/* 地図のピンだけ、黒の影を強めに（形に沿う drop-shadow。輪や枠の表現とは別に重ねる） */
+.pin {
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.55));
+}
+
+.pin-selected,
+.pin-danger.pin-selected {
+  box-shadow: none;
+  filter: drop-shadow(0 7px 9px rgba(0, 0, 0, 0.6));
+}
+
+/* 休止・閉鎖のグレー表示にも影を残す */
+.pin-closed {
+  filter: grayscale(1) drop-shadow(0 3px 4px rgba(0, 0, 0, 0.55));
+}
+
+.pin-closed.pin-selected {
+  filter: grayscale(1) drop-shadow(0 7px 9px rgba(0, 0, 0, 0.6));
+}
