@@ -644,7 +644,9 @@ export default function App({ session }) {
         ref={inPopup ? undefined : (el) => (cardRefs.current[p.id] = el)}
         className={`card card-st-${p.status || 'ok'}${
           p.id === selectedId ? ' card-selected' : ''
-        }${inPopup ? ' card-in-popup' : ''}${isUpdated(p.id) ? ' card-updated' : ''}`}
+        }${inPopup ? ' card-in-popup' : ''}${isUpdated(p.id) ? ' card-updated' : ''}${
+          p.type === DANGER ? ' card-danger' : ''
+        }`}
         onClick={() => setSelectedId(p.id)}
       >
         <div className="card-upper">

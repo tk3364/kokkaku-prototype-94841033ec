@@ -2435,3 +2435,205 @@ textarea {
   background: transparent;
   color: #8fb3cc;
 }
+
+/* =====================================================================
+   枠線なし（危険地帯を除く）
+   罫線の代わりに「面の色の違い」と「余白」で区切る。
+   地図の上に浮かぶものだけは、埋もれないよう淡い影を付ける。
+   ===================================================================== */
+
+:root {
+  --float-shadow: 0 4px 16px rgba(29, 53, 87, 0.22);
+  --control: #dce8f0;
+}
+
+/* ---------- 区切り線を外す ---------- */
+
+.header,
+.tabs,
+.list-head,
+.list-sub,
+.list-pane {
+  border: 0;
+}
+
+.tab {
+  border-bottom: 3px solid transparent;
+}
+
+.tab-active {
+  border-bottom-color: var(--swiss-red);
+}
+
+.proto-tag,
+.signout {
+  border: 0;
+  background: var(--control);
+}
+
+/* プルダウン・入力欄・小さな操作は、枠ではなく淡い面で示す */
+.genre-select-wrap,
+.comment-form input,
+.form-panel input,
+.form-panel select,
+.login-form input,
+.status-option,
+.use-mypos,
+.login-retry {
+  border: 0;
+  background: var(--control);
+}
+
+.status-option:not(.status-option-active) {
+  color: var(--ink);
+}
+
+/* ---------- 一覧：カードの間に余白、地に淡い紺 ---------- */
+
+.cards {
+  gap: 8px;
+  padding: 8px 8px 120px;
+  background: var(--control);
+}
+
+.card,
+.card-st-ok,
+.card-st-limited,
+.card-st-closed {
+  border: 0;
+  border-left: 8px solid var(--st, var(--ink));
+  background: var(--paper);
+  box-shadow: none;
+}
+
+.card-st-ok:hover,
+.card-st-limited:hover,
+.card-st-closed:hover {
+  background: var(--sub-pale);
+}
+
+/* 選択中は青緑の面で示す（面の上の淡い文字は紺に上げて読みやすく） */
+.card-selected,
+.card-selected:hover {
+  background: var(--sub);
+  box-shadow: none;
+}
+
+.card-selected .title-brand,
+.card-selected .title-area,
+.card-selected .time,
+.card-selected .board-time,
+.card-selected .board-more,
+.card-selected .cooldown-note,
+.card-selected .loc-private {
+  color: var(--ink);
+}
+
+.card-selected .comment-form input {
+  background: var(--paper);
+}
+
+/* 危険地帯だけは赤い枠を残し、一覧でもいちばん目立たせる */
+.card-danger,
+.card-danger:hover {
+  box-shadow: inset 0 0 0 2px #e63946;
+}
+
+.board-scroll {
+  border-left: 0;
+  padding-left: 0;
+}
+
+/* リアクション：枠と仕切り線を外し、色の面を少し離して並べる */
+.react-row {
+  border: 0;
+  gap: 6px;
+}
+
+.react-btn,
+.react-keep,
+.react-change,
+.react-report {
+  border: 0;
+}
+
+.react-count {
+  border-left: 0;
+  padding-left: 2px;
+}
+
+/* タブレットの2列の仕切り線も外す */
+@media (min-width: 620px) and (max-width: 800px) {
+  .card:nth-child(odd) {
+    border-right: 0;
+  }
+
+  .cards {
+    gap: 8px;
+  }
+}
+
+/* ---------- 地図の上に浮かぶもの：枠の代わりに淡い影 ---------- */
+
+.map-popup .card,
+.map-popup .card-st-ok,
+.map-popup .card-st-limited,
+.map-popup .card-st-closed {
+  border: 0;
+  border-left: 8px solid var(--st, var(--ink));
+  box-shadow: var(--float-shadow);
+}
+
+.map-popup .card-selected {
+  background: var(--paper);
+}
+
+.map-popup .card-selected .title-brand,
+.map-popup .card-selected .title-area,
+.map-popup .card-selected .time,
+.map-popup .card-selected .board-time {
+  color: var(--mute);
+}
+
+.map-popup .card-danger {
+  box-shadow: inset 0 0 0 2px #e63946, var(--float-shadow);
+}
+
+.popup-close {
+  box-shadow: var(--float-shadow);
+}
+
+.fab {
+  border: 0;
+  box-shadow: var(--float-shadow);
+}
+
+.fab-locate {
+  background: var(--control);
+}
+
+.fab-locate:hover {
+  background: var(--sub);
+}
+
+.leaflet-bar,
+.leaflet-touch .leaflet-bar {
+  border: 0 !important;
+  box-shadow: var(--float-shadow) !important;
+}
+
+.leaflet-bar a,
+.leaflet-bar a:first-child,
+.leaflet-bar a:last-child {
+  border-bottom: 0;
+  background: var(--control);
+}
+
+.leaflet-bar a:first-child {
+  margin-bottom: 1px;
+}
+
+.form-panel {
+  border: 0;
+  box-shadow: var(--float-shadow);
+}
