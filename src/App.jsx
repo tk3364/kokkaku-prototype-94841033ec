@@ -23,6 +23,9 @@ const MY_POS_ZOOM = 18
 // 同一の投稿の同一項目（状態変更・継続中・変化あり・削除依頼）は5分に1回まで（この端末内での制限）
 const ACTION_COOLDOWN_MS = 5 * 60 * 1000
 
+// 更新のあったカードを光らせておく時間
+const UPDATE_FLASH_MS = 8000
+
 function timeLabel(t) {
   const min = Math.floor(Math.max(0, Date.now() - t) / 60000)
   if (min < 1) return 'たった今'
@@ -32,9 +35,11 @@ function timeLabel(t) {
   return `${Math.floor(h / 24)}日前`
 }
 
-function pinIcon(post, selected) {
+function pinIcon(post, selected, updated) {
   const closed = post.status === 'closed'
-  const cls = `pin${selected ? ' pin-selected' : ''}${closed ? ' pin-closed' : ''}`
+  const cls = `pin${selected ? ' pin-selected' : ''}${closed ? ' pin-closed' : ''}${
+    updated ? ' pin-updated' : ''
+  }`
   return L.divIcon({
     className: 'pin-wrap',
     html: `<div class="${cls}" style="border-color:${TYPE_COLORS[post.type] || '#5f6b7a'}"><span class="pin-emoji" role="img" aria-label="${post.type}">${TYPE_EMOJI[post.type] || '📍'}</span></div>`,
@@ -161,6 +166,43 @@ export default function App({ session }) {
   const [mergedNote, setMergedNote] = useState('') // 統合したときの案内
   const [lastActionAt, setLastActionAt] = useState({}) // `postId:項目` -> この端末で最後に操作した時刻
   const [, setNowTick] = useState(Date.now())
+  const [updatedAt, setUpdatedAt] = useState({}) // 投稿id -> 更新を検知した時刻
+  const prevSig = useRef(null)
+
+  // 投稿の中身が変わったカードを一定時間だけ光らせる（他の人の更新に気づけるように）
+  useEffect(() => {
+    const sig = {}
+    for (const p of posts) {
+      sig[p.id] = [
+        p.status,
+        p.confirmCount || 0,
+        p.changeCount || 0,
+        p.reportCount || 0,
+        (p.comments || []).length,
+      ].join('|')
+    }
+    const prev = prevSig.current
+    prevSig.current = sig
+    if (!prev) return // 初回の読み込みは光らせない
+
+    const now = Date.now()
+    const hits = {}
+    for (const id of Object.keys(sig)) {
+      if (prev[id] !== undefined && prev[id] !== sig[id]) hits[id] = now // 中身が変わった
+      else if (prev[id] === undefined) hits[id] = now // 新しく増えた
+    }
+    if (Object.keys(hits).length > 0) {
+      setUpdatedAt((m) => ({ ...m, ...hits }))
+      setTimeout(() => setNowTick(Date.now()), UPDATE_FLASH_MS + 200) // 光を消すための再描画
+    }
+  }, [posts])
+
+  function isUpdated(id) {
+    const t = updatedAt[id]
+    return Boolean(t) && Date.now() - t < UPDATE_FLASH_MS
+  }
+
+  const updatedCount = posts.filter((p) => isUpdated(p.id)).length
 
   // DB から読み込み、誰かの更新を受け取ったら読み直す
   async function reload() {
@@ -588,7 +630,7 @@ export default function App({ session }) {
         ref={inPopup ? undefined : (el) => (cardRefs.current[p.id] = el)}
         className={`card card-st-${p.status || 'ok'}${
           p.id === selectedId ? ' card-selected' : ''
-        }${inPopup ? ' card-in-popup' : ''}`}
+        }${inPopup ? ' card-in-popup' : ''}${isUpdated(p.id) ? ' card-updated' : ''}`}
         onClick={() => setSelectedId(p.id)}
       >
         <div className="card-upper">
@@ -627,6 +669,7 @@ export default function App({ session }) {
                   </select>
                 </span>
               </div>
+              {isUpdated(p.id) && <span className="update-flag">⚡ 更新</span>}
               <span
                 className="time"
                 title={
@@ -812,6 +855,9 @@ export default function App({ session }) {
           </div>
           <div className="list-sub">
             {loading && <span className="sort-warn">読み込んでいます…</span>}
+            {updatedCount > 0 && (
+              <span className="updated-note">⚡ {updatedCount}件が更新されました</span>
+            )}
             {netError && (
               <span className="net-error" onClick={() => setNetError('')}>
                 ⚠️ {netError}
@@ -879,7 +925,7 @@ export default function App({ session }) {
                 <Marker
                   key={p.id}
                   position={[p.lat, p.lng]}
-                  icon={pinIcon(p, p.id === selectedId)}
+                  icon={pinIcon(p, p.id === selectedId, isUpdated(p.id))}
                   zIndexOffset={p.id === selectedId ? 1000 : 0}
                   eventHandlers={{ click: () => setSelectedId(p.id) }}
                 >

@@ -1157,3 +1157,59 @@ body {
   padding: 3px 9px;
   cursor: pointer;
 }
+
+/* ---------- 更新があった場所を知らせる ---------- */
+
+/* 枠を数回光らせたあと、静かに戻る（色だけに頼らず「⚡ 更新」の文字も出す） */
+@keyframes card-flash {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(230, 167, 0, 0); }
+  15%      { box-shadow: 0 0 0 4px rgba(230, 167, 0, 0.55); }
+  45%      { box-shadow: 0 0 0 4px rgba(230, 167, 0, 0.25); }
+  70%      { box-shadow: 0 0 0 4px rgba(230, 167, 0, 0.45); }
+}
+
+.card-updated {
+  animation: card-flash 2.4s ease-out 2;
+}
+
+.update-flag {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #9a6700;
+  background: #fdf3d6;
+  border-radius: 999px;
+  padding: 2px 7px;
+  margin-right: 6px;
+  white-space: nowrap;
+}
+
+.updated-note {
+  font-size: 11px;
+  font-weight: 700;
+  color: #9a6700;
+  background: #fdf3d6;
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+
+/* 地図のピンも同じ色で脈打たせる */
+@keyframes pin-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(230, 167, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.35); }
+  50%      { box-shadow: 0 0 0 8px rgba(230, 167, 0, 0), 0 2px 6px rgba(0, 0, 0, 0.35); }
+}
+
+.pin-updated {
+  animation: pin-pulse 1.4s ease-out 5;
+  border-color: #e6a700 !important;
+}
+
+/* 動きを減らす設定の人には点滅させない */
+@media (prefers-reduced-motion: reduce) {
+  .card-updated,
+  .pin-updated {
+    animation: none;
+  }
+  .card-updated {
+    box-shadow: 0 0 0 3px rgba(230, 167, 0, 0.5);
+  }
+}
