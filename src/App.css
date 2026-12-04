@@ -3040,3 +3040,18 @@ html {
 .login-note {
   font-size: 13px;
 }
+
+/* ログインのコード入力は大きく、桁を読みやすく */
+.login-code {
+  font-size: 26px !important;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.login-error {
+  margin-top: 12px;
+  line-height: 1.6;
+  color: #9e2a35;
+}
