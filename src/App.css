@@ -1681,3 +1681,530 @@ body {
 .card-icon {
   border-width: 0;
 }
+
+/* =====================================================================
+   パレット適用＋スイススタイルの徹底（最終層）
+   パレット：赤 #E63946 / 紺 #1D3557 / オフホワイト #F1FAEE / 水色 #A8DADC
+   - 紺＝文字・罫・アイコン・選択（スイスの「黒」の役）
+   - オフホワイト＝紙面。大きな余白として使う
+   - 赤＝主要操作と危険・休止だけに絞ったアクセント
+   - 水色＝補助（更新の知らせ、選択中の面、押したときの面）
+   - 営業状態の緑・黄だけは意味を保つため、パレットに馴染む色を補助に足す
+   ===================================================================== */
+
+:root {
+  --ink: #1d3557;
+  --paper: #f1faee;
+  --ground: #f1faee;
+  --mute: #5c6f87;
+  --hair: #b9c6c9;
+  --swiss-red: #e63946;
+  --swiss-red-dark: #c92f3b;
+  --sub: #a8dadc;
+  --st-ok: #2a9d8f;
+  --st-limited: #e9c46a;
+  --st-closed: #e63946;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+input,
+select,
+textarea {
+  color: var(--ink);
+}
+
+/* ---------- ヘッダー：大きい見出しと赤い正方形 ---------- */
+
+.header {
+  background: var(--paper);
+  border-bottom: 2px solid var(--ink);
+}
+
+.header-title {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+
+/* ---------- 一覧の頭：余白を広く、件数は大きな数字で ---------- */
+
+.list-pane {
+  background: var(--paper);
+}
+
+.list-head {
+  background: var(--paper);
+  padding: 14px 16px 12px;
+  gap: 10px;
+}
+
+.genre-select-wrap {
+  background: #fff;
+}
+
+.list-sub {
+  background: var(--paper);
+  padding: 12px 16px 10px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.count-num {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+/* ---------- 一覧：箱を並べるのをやめ、罫で区切った行にする ---------- */
+
+.cards {
+  gap: 0;
+  padding: 0 0 120px;
+  background: var(--paper);
+}
+
+.card {
+  background: var(--paper);
+  border: 0;
+  border-bottom: 1px solid var(--ink);
+  border-left: 8px solid var(--st, var(--ink));
+  padding: 20px 18px 18px 16px;
+  box-shadow: none;
+}
+
+.card-st-ok        { --st: var(--st-ok); }
+.card-st-limited   { --st: var(--st-limited); }
+.card-st-closed    { --st: var(--st-closed); }
+
+.card-st-ok,
+.card-st-limited,
+.card-st-closed {
+  background: var(--paper);
+  border-color: var(--ink);
+  border-left-color: var(--st);
+}
+
+.card-st-ok:hover,
+.card-st-limited:hover,
+.card-st-closed:hover {
+  background: #e6f4ee;
+}
+
+/* 選択中：水色の面＋紺の太い内罫 */
+.card-selected,
+.card-selected:hover {
+  background: rgba(168, 218, 220, 0.35);
+  border-color: var(--ink);
+  border-left-color: var(--st, var(--ink));
+  box-shadow: inset 0 0 0 3px var(--ink);
+}
+
+.card-upper {
+  gap: 14px;
+}
+
+.card-icon {
+  width: 52px;
+  height: 52px;
+  font-size: 28px;
+  border-width: 0;
+}
+
+/* 文字の大小のジャンプを大きく：店舗名を主役に */
+.card-top {
+  margin-bottom: 8px;
+}
+
+.type-chip {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.card-title {
+  font-size: 20px;
+  line-height: 1.25;
+  gap: 4px 8px;
+}
+
+.title-brand {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mute);
+}
+
+.title-name {
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.title-area {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mute);
+}
+
+.title-dist {
+  font-size: 11px;
+  color: var(--ink);
+  background: var(--sub);
+}
+
+.time {
+  color: var(--mute);
+}
+
+.board {
+  margin-top: 8px;
+}
+
+.board-line {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.board-time,
+.board-more {
+  color: var(--mute);
+}
+
+.board-scroll {
+  border-left: 2px solid var(--ink);
+}
+
+.loc-private {
+  color: var(--mute);
+}
+
+/* 営業状態：原色の面に文字（色だけに頼らずラベルを併記） */
+.status-badge.st-ok {
+  background: var(--st-ok);
+  color: #fff;
+}
+
+.status-badge.st-limited {
+  background: var(--st-limited);
+  color: var(--ink);
+}
+
+.status-badge.st-closed {
+  background: var(--st-closed);
+  color: #fff;
+}
+
+/* リアクション：1本の帯を罫で3つに割る。色は紺だけ */
+.react-row {
+  gap: 0;
+  margin-top: 16px;
+  border: 1.5px solid var(--ink);
+}
+
+.react-btn,
+.react-keep,
+.react-change,
+.react-report {
+  max-width: none;
+  border: 0;
+  border-right: 1.5px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  padding: 9px 6px;
+}
+
+.react-btn:last-child {
+  border-right: 0;
+}
+
+.react-keep:hover,
+.react-change:hover,
+.react-report:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.react-btn:disabled,
+.react-btn:disabled:hover {
+  background: transparent;
+  color: #9aa8b5;
+  border-color: var(--ink);
+}
+
+.react-count {
+  font-weight: 800;
+}
+
+/* 「今どう？」 */
+.comment-form {
+  margin-top: 12px;
+}
+
+.comment-form input {
+  background: #fff;
+  border-color: var(--ink);
+}
+
+.comment-send {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.cooldown-note {
+  color: var(--mute);
+}
+
+/* 更新の知らせは水色（営業状態の色とぶつけない） */
+@keyframes card-flash {
+  0%, 100% { box-shadow: inset 0 0 0 0 rgba(168, 218, 220, 0); }
+  20%      { box-shadow: inset 0 0 0 6px rgba(168, 218, 220, 1); }
+  60%      { box-shadow: inset 0 0 0 6px rgba(168, 218, 220, 0.5); }
+}
+
+.update-flag,
+.updated-note {
+  background: var(--sub);
+  color: var(--ink);
+}
+
+.merged-note {
+  background: var(--sub);
+  color: var(--ink);
+}
+
+.net-error {
+  background: var(--swiss-red);
+  color: #fff;
+}
+
+.sort-warn {
+  color: var(--ink);
+}
+
+/* ---------- 地図のピン：紺の正方形。選択は白と紺の二重の枠 ---------- */
+
+.pin {
+  border-width: 2.5px;
+  box-shadow: 0 0 0 1.5px #fff;
+}
+
+.pin-selected {
+  box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--ink);
+}
+
+@keyframes pin-pulse {
+  0%, 100% { box-shadow: 0 0 0 1.5px #fff, 0 0 0 0 rgba(168, 218, 220, 0.9); }
+  50%      { box-shadow: 0 0 0 1.5px #fff, 0 0 0 10px rgba(168, 218, 220, 0); }
+}
+
+.pin-updated {
+  border-color: var(--sub) !important;
+}
+
+.pin-draft {
+  background: #fff !important;
+  color: var(--swiss-red);
+  border-color: var(--swiss-red);
+}
+
+/* ---------- 地図上のポップアップ ---------- */
+
+.map-popup .card {
+  border: 2px solid var(--ink);
+  border-left: 8px solid var(--st, var(--ink));
+  background: var(--paper);
+  box-shadow: none;
+}
+
+.popup-close {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.popup-close:hover {
+  background: var(--swiss-red);
+}
+
+/* ---------- 右下の操作 ---------- */
+
+.fab {
+  border-color: var(--ink);
+  background: var(--swiss-red);
+  color: #fff;
+}
+
+.fab:hover {
+  background: var(--swiss-red-dark);
+}
+
+.fab-close,
+.fab-close:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.fab-locate {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+.fab-locate:hover {
+  background: var(--sub);
+}
+
+.fab-locate-on,
+.fab-locate-on:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.leaflet-bar a {
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.leaflet-bar a:hover {
+  background: var(--sub);
+}
+
+/* ---------- タブ（狭い画面） ---------- */
+
+.tabs {
+  background: var(--paper);
+  border-bottom: 2px solid var(--ink);
+}
+
+.tab {
+  color: var(--mute);
+}
+
+.tab-active {
+  color: var(--ink);
+  border-bottom-color: var(--swiss-red);
+}
+
+/* ---------- 投稿フォーム ---------- */
+
+.form-panel {
+  background: var(--paper);
+  border-color: var(--ink);
+}
+
+.form-panel input,
+.form-panel select {
+  background: #fff;
+  border-color: var(--ink);
+}
+
+.status-option {
+  background: #fff;
+  color: var(--ink);
+  border-color: var(--ink);
+  opacity: 1;
+}
+
+.status-option.st-ok.status-option-active {
+  background: var(--st-ok);
+  border-color: var(--st-ok);
+  color: #fff;
+}
+
+.status-option.st-limited.status-option-active {
+  background: var(--st-limited);
+  border-color: var(--st-limited);
+  color: var(--ink);
+}
+
+.status-option.st-closed.status-option-active {
+  background: var(--st-closed);
+  border-color: var(--st-closed);
+  color: #fff;
+}
+
+.use-mypos {
+  background: #fff;
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+.use-mypos:hover {
+  background: var(--sub);
+}
+
+.submit-button {
+  background: var(--swiss-red);
+  color: #fff;
+}
+
+.submit-button:disabled {
+  background: var(--hair);
+}
+
+.pos-ok {
+  color: var(--st-ok);
+}
+
+/* ---------- ログイン ---------- */
+
+.login {
+  background: var(--paper);
+}
+
+.login-box {
+  border-top-color: var(--swiss-red);
+}
+
+.login-title,
+.login-lead,
+.login-sent-main {
+  color: var(--ink);
+}
+
+.login-form input {
+  background: #fff;
+  border-color: var(--ink);
+}
+
+.login-form button {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.login-form button:hover:not(:disabled) {
+  background: var(--swiss-red);
+}
+
+.login-form button:disabled {
+  background: var(--hair);
+}
+
+.login-sent {
+  border-left-color: var(--sub);
+}
+
+.login-note {
+  color: var(--mute);
+}
+
+/* ---------- タブレットの2列：列の間にも罫を引く ---------- */
+
+@media (min-width: 620px) and (max-width: 800px) {
+  .cards {
+    gap: 0;
+  }
+
+  .card:nth-child(odd) {
+    border-right: 1px solid var(--ink);
+  }
+}

@@ -12,7 +12,7 @@ import {
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import './App.css'
-import { initialPosts, TYPE_ORDER, TYPE_COLORS, TYPE_EMOJI, STATUS_META } from './data.js'
+import { initialPosts, TYPE_ORDER, TYPE_EMOJI, STATUS_META } from './data.js'
 import * as db from './db.js'
 
 const CENTER = [35.1676, 136.9066] // 名古屋市中心部（栄・伏見あたり）
@@ -42,7 +42,7 @@ function pinIcon(post, selected, updated) {
   }`
   return L.divIcon({
     className: 'pin-wrap',
-    html: `<div class="${cls}" style="background:${TYPE_COLORS[post.type] || '#5f6b7a'};border-color:${TYPE_COLORS[post.type] || '#5f6b7a'}"><span class="pin-emoji" role="img" aria-label="${post.type}">${TYPE_EMOJI[post.type] || '📍'}</span></div>`,
+    html: `<div class="${cls}" style="background:${iconFill(post.type)};border-color:${iconFill(post.type)}"><span class="pin-emoji" role="img" aria-label="${post.type}">${TYPE_EMOJI[post.type] || '📍'}</span></div>`,
     iconSize: [40, 40],
     iconAnchor: [20, 20],
   })
@@ -94,6 +94,11 @@ const SORT_OPTIONS = [
 ]
 
 const STATUS_RANK = { ok: 0, limited: 1, closed: 2 }
+
+// アイコンとピンの塗り。パレットに絞るため、危険地帯だけ赤・他は紺にする
+function iconFill(type) {
+  return type === '危険地帯' ? '#E63946' : '#1D3557'
+}
 
 // 最終更新＝いちばん新しい書き込みの時刻（書き込みが無ければ投稿時刻）
 function lastActivityAt(p) {
@@ -636,7 +641,7 @@ export default function App({ session }) {
         <div className="card-upper">
           <div
             className="card-icon"
-            style={{ background: TYPE_COLORS[p.type], borderColor: TYPE_COLORS[p.type] }}
+            style={{ background: iconFill(p.type), borderColor: iconFill(p.type) }}
             role="img"
             aria-label={p.type}
           >
@@ -869,7 +874,8 @@ export default function App({ session }) {
               </span>
             )}
             <span className="count">
-              {visible.length}件（地図 {publicCount}件）
+              <strong className="count-num">{visible.length}</strong>
+              件（地図 {publicCount}件）
             </span>
             {sortMode === 'near' && !myPos && (
               <span className="sort-warn">
