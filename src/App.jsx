@@ -25,6 +25,17 @@ import {
   statusLabel,
 } from './data.js'
 import * as db from './db.js'
+import {
+  HAZARD_LAYERS,
+  HAZARD_ATTRIBUTION,
+  EMERGENCY_HAZARDS,
+  LEVELED_HAZARDS,
+  LEVELS,
+  levelLabel,
+  HAZARD_TO_LAYER,
+  ROAD_LINKS,
+  NORMAL_STATE,
+} from './emergency.js'
 
 const CENTER = [35.1676, 136.9066] // 名古屋市中心部（栄・伏見あたり）
 
@@ -106,6 +117,9 @@ const SORT_OPTIONS = [
   { value: 'active', label: '書き込みが多い順' },
   { value: 'type', label: 'ジャンル順' },
 ]
+
+// 非常時だけ出す並び（危険地帯→ライフライン→そのほかは使える順）
+const EMERGENCY_SORT = { value: 'emergency', label: '非常時の順（危険→ライフライン→使える順）' }
 
 const STATUS_RANK = { ok: 0, limited: 1, closed: 2 }
 
@@ -190,6 +204,17 @@ export default function App({ session }) {
   // 役割。お試しモードでは「住民として見る／記者・デスクとして見る」を切り替えられる
   const [role, setRole] = useState('member')
   const isStaff = ['reporter', 'desk', 'admin'].includes(role)
+  const isDesk = ['desk', 'admin'].includes(role) // 非常時モードを切り替えられる
+  // 非常時モード（デスクが手で切り替える）と、事象の一覧
+  const [emergency, setEmergencyState] = useState(NORMAL_STATE)
+  const isEmergency = emergency.mode === 'emergency'
+  const [incidents, setIncidents] = useState([])
+  const [filterIncident, setFilterIncident] = useState(null)
+  const [emgForm, setEmgForm] = useState(null) // デスク用の切り替えパネル
+  // 想定区域の地図（重ねる地図）と道路の案内
+  const [layers, setLayers] = useState([])
+  const [layerOpen, setLayerOpen] = useState(false)
+  const [roadOpen, setRoadOpen] = useState(false)
   const [selectedId, setSelectedId] = useState(null)
   const [filterType, setFilterType] = useState(null) // null=すべて。一覧と地図の両方に効く
   const [sortMode, setSortMode] = useState('new')
@@ -241,14 +266,18 @@ export default function App({ session }) {
   async function reload() {
     try {
       db.setCurrentUser(session?.user?.id)
-      const [rows, cools, member, myRole] = await Promise.all([
+      const [rows, cools, member, myRole, appState, incs] = await Promise.all([
         db.fetchPosts(),
         db.fetchMyCooldowns(),
         db.checkMember(),
         db.fetchMyRole().catch(() => 'member'),
+        db.fetchAppState().catch(() => null),
+        db.fetchIncidents().catch(() => []),
       ])
       setPosts(rows)
       setRole(myRole)
+      setEmergencyState(appState || NORMAL_STATE)
+      setIncidents(incs)
       setLastActionAt(cools)
       setNetError(
         member
@@ -274,6 +303,90 @@ export default function App({ session }) {
     const timer = setInterval(() => setNowTick(Date.now()), 30000)
     return () => clearInterval(timer)
   }, [])
+
+  // 非常時の帯の高さ（パネルを帯の下から出すために測る）
+  const bandRef = useRef(null)
+  const [bandH, setBandH] = useState(0)
+  useLayoutEffect(() => {
+    const el = bandRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setBandH(el.offsetHeight))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [isEmergency])
+
+  // 非常時に入ったら、並びを非常時の順にし、災害に合う想定区域を重ねる。平時に戻ったら並びを戻す
+  const prevMode = useRef('normal')
+  useEffect(() => {
+    if (prevMode.current !== 'emergency' && emergency.mode === 'emergency') {
+      setSortMode('emergency')
+      const k = HAZARD_TO_LAYER[emergency.hazard]
+      if (k) setLayers((ls) => (ls.includes(k) ? ls : [...ls, k]))
+    } else if (prevMode.current === 'emergency' && emergency.mode !== 'emergency') {
+      setSortMode((m) => (m === 'emergency' ? 'new' : m))
+    }
+    prevMode.current = emergency.mode
+  }, [emergency.mode, emergency.hazard])
+
+  // デスクが非常時モードを切り替える（本番は DB、お試しは端末内だけ）
+  async function applyEmergency(next) {
+    const level = LEVELED_HAZARDS.includes(next.hazard) && next.level ? Number(next.level) : null
+    if (db.isLive) {
+      try {
+        await db.setEmergency({ ...next, level })
+        await reload()
+        setEmgForm(null)
+      } catch (err) {
+        setNetError(db.errorMessage(err))
+      }
+      return
+    }
+    if (next.on) {
+      let incId = emergency.incidentId
+      const name = next.title.trim() || next.hazard
+      if (!incId) {
+        incId = `i${Date.now()}`
+        setIncidents((prev) => [
+          { id: incId, name, hazard: next.hazard, area: '', status: 'active', startedAt: Date.now() },
+          ...prev,
+        ])
+      } else {
+        setIncidents((prev) =>
+          prev.map((i) => (i.id === incId ? { ...i, name, hazard: next.hazard } : i)),
+        )
+      }
+      setEmergencyState({
+        mode: 'emergency',
+        hazard: next.hazard,
+        level,
+        title: next.title.trim(),
+        message: next.message.trim(),
+        incidentId: incId,
+        updatedAt: Date.now(),
+      })
+    } else {
+      setIncidents((prev) =>
+        prev.map((i) => (i.id === emergency.incidentId ? { ...i, status: 'closed' } : i)),
+      )
+      setEmergencyState(NORMAL_STATE)
+    }
+    setEmgForm(null)
+  }
+
+  function openEmgPanel() {
+    setForm(null)
+    setEmgForm({
+      hazard: emergency.hazard || '大雨',
+      level: emergency.level ? String(emergency.level) : '',
+      title: emergency.title,
+      message: emergency.message,
+      confirmOff: false,
+    })
+  }
+
+  function incidentName(id) {
+    return incidents.find((i) => i.id === id)?.name || ''
+  }
 
   // kind: 'status' | 'keep' | 'comment' | 'report'（項目ごとに独立して5分1回）
   function cooldownRemaining(id, kind) {
@@ -409,8 +522,11 @@ export default function App({ session }) {
     const allowed = posts.filter(
       (p) => (p.reviewState || 'approved') === 'approved' || p.mine || isStaff,
     )
-    return filterType ? allowed.filter((p) => p.type === filterType) : allowed
-  }, [posts, filterType, isStaff])
+    const byIncident = filterIncident
+      ? allowed.filter((p) => p.incidentId === filterIncident)
+      : allowed
+    return filterType ? byIncident.filter((p) => p.type === filterType) : byIncident
+  }, [posts, filterType, filterIncident, isStaff])
   const sorted = useMemo(() => {
     const arr = [...visible]
     const byNew = (a, b) => lastActivityAt(b) - lastActivityAt(a) // 最終更新が新しい順
@@ -426,6 +542,15 @@ export default function App({ session }) {
           (a, b) =>
             STATUS_RANK[a.status || 'ok'] - STATUS_RANK[b.status || 'ok'] || byNew(a, b),
         )
+      case 'emergency': {
+        const rank = (p) => (p.type === DANGER ? 0 : p.type === 'ライフライン' ? 1 : 2)
+        return arr.sort(
+          (a, b) =>
+            rank(a) - rank(b) ||
+            (rank(a) === 2 ? STATUS_RANK[a.status || 'ok'] - STATUS_RANK[b.status || 'ok'] : 0) ||
+            byNew(a, b),
+        )
+      }
       case 'confirm':
         return arr.sort((a, b) => (b.confirmCount || 0) - (a.confirmCount || 0) || byNew(a, b))
       case 'active':
@@ -632,6 +757,7 @@ export default function App({ session }) {
       type: form.type,
       subtype: SUBTYPES[form.type] ? form.subtype : null,
       reviewState: needsReview && !isStaff ? 'pending' : 'approved',
+      incidentId: isEmergency ? emergency.incidentId : null, // 非常時は今の事象に紐づける
       mine: true,
       brand: form.brand.trim(),
       name: form.name.trim(),
@@ -677,6 +803,7 @@ export default function App({ session }) {
             ? {
                 ...q,
                 status: p.status, // 最新の状態で更新する
+                incidentId: q.incidentId || p.incidentId,
                 comments: [
                   ...(q.comments || []),
                   { id: `c${Date.now()}`, text: p.body, createdAt: Date.now() },
@@ -725,6 +852,11 @@ export default function App({ session }) {
                 {p.subtype && (
                   <span className={`subtype-chip${p.type === DANGER ? ' subtype-danger' : ''}`}>
                     {subtypeEmoji(p.type, p.subtype)} {p.subtype}
+                  </span>
+                )}
+                {p.incidentId && incidentName(p.incidentId) && (
+                  <span className="incident-chip" title="この投稿が紐づいている事象">
+                    📌 {incidentName(p.incidentId)}
                   </span>
                 )}
                 <span
@@ -889,11 +1021,23 @@ export default function App({ session }) {
   }
 
   return (
-    <div className={`app pane-${pane}`} style={{ '--fab-raise': `${fabRaise}px` }}>
+    <div
+      className={`app pane-${pane}${isEmergency ? ' app-emg' : ''}`}
+      style={{ '--fab-raise': `${fabRaise}px`, '--emg-band-h': `${bandH}px` }}
+    >
       <header className={headerHidden ? 'header header-hidden' : 'header'}>
         <h1 className="header-title">
           ご近所情報ボード <span className="proto-tag">骨格プロトタイプ</span>
         </h1>
+        {isDesk && (
+          <button
+            className={`emg-switch${isEmergency ? ' emg-switch-on' : ''}`}
+            aria-label="非常時モードの切り替え（デスク）"
+            onClick={() => (emgForm ? setEmgForm(null) : openEmgPanel())}
+          >
+            {isEmergency ? '🚨 非常時' : '🚨 平時'}
+          </button>
+        )}
         {!db.isLive && (
           <span className="genre-select-wrap role-switch">
             <select
@@ -902,8 +1046,8 @@ export default function App({ session }) {
               title="お試しモードだけの切り替えです"
               onChange={(e) => setRole(e.target.value)}
             >
-              <option value="member">👤 住民として見る</option>
-              <option value="desk">📰 記者・デスクとして見る</option>
+              <option value="member">👤 住民の見え方</option>
+              <option value="desk">📰 デスクの見え方</option>
             </select>
           </span>
         )}
@@ -917,6 +1061,30 @@ export default function App({ session }) {
           </button>
         )}
       </header>
+
+      {isEmergency && (
+        <div className="emg-band" ref={bandRef} role="status" aria-live="polite">
+          <div className="emg-band-main">
+            <span className="emg-tag">🚨 非常時</span>
+            {emergency.level && LEVELS[emergency.level] && (
+              <span
+                className="emg-level"
+                style={{
+                  background: LEVELS[emergency.level].bg,
+                  color: LEVELS[emergency.level].fg,
+                }}
+              >
+                {levelLabel(emergency.level, emergency.hazard)}
+              </span>
+            )}
+            <strong className="emg-title">{emergency.title || emergency.hazard}</strong>
+            {emergency.message && <span className="emg-msg">{emergency.message}</span>}
+          </div>
+          <button className="emg-road" onClick={() => setRoadOpen(true)}>
+            🛣️ 道路
+          </button>
+        </div>
+      )}
 
       <nav className="tabs">
         <button
@@ -962,13 +1130,30 @@ export default function App({ session }) {
                   if (v === 'near' && !myPos) locateMe() // 近い順は現在地が要る
                 }}
               >
-                {SORT_OPTIONS.map((o) => (
+                {(isEmergency ? [EMERGENCY_SORT, ...SORT_OPTIONS] : SORT_OPTIONS).map((o) => (
                   <option key={o.value} value={o.value}>
                     ↕ {o.label}
                   </option>
                 ))}
               </select>
             </span>
+            {incidents.length > 0 && (
+              <span className="genre-select-wrap incident-select">
+                <select
+                  value={filterIncident ?? ''}
+                  aria-label="事象で絞り込み"
+                  title="事象で絞り込めます"
+                  onChange={(e) => setFilterIncident(e.target.value || null)}
+                >
+                  <option value="">📌 全事象</option>
+                  {incidents.map((i) => (
+                    <option key={i.id} value={i.id}>
+                      {i.status === 'active' ? '🔴' : '⚪'} {i.name}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            )}
           </div>
           <div className="list-sub">
             {loading && <span className="sort-warn">読み込んでいます…</span>}
@@ -1007,6 +1192,57 @@ export default function App({ session }) {
         </section>
 
         <section className={`map-pane${pane === 'map' ? ' pane-active' : ''}`}>
+          {/* 想定区域の地図（重ねる地図）と道路の案内 */}
+          <div className="layer-ctl">
+            <button
+              className={`layer-btn${layers.length ? ' layer-btn-on' : ''}`}
+              aria-expanded={layerOpen}
+              onClick={() => setLayerOpen((o) => !o)}
+            >
+              🗺️ 想定区域{layers.length ? `（${layers.length}）` : ''}
+            </button>
+            {layerOpen && (
+              <div className="layer-panel">
+                <p className="layer-head">重ねる地図</p>
+                {HAZARD_LAYERS.map((l) => (
+                  <label key={l.key} className="layer-option">
+                    <input
+                      type="checkbox"
+                      checked={layers.includes(l.key)}
+                      onChange={(e) =>
+                        setLayers((ls) =>
+                          e.target.checked ? [...ls, l.key] : ls.filter((k) => k !== l.key),
+                        )
+                      }
+                    />
+                    <span className="layer-text">
+                      <span className="layer-label">
+                        {l.emoji} {l.label}
+                      </span>
+                      <span className="layer-note">{l.note}</span>
+                    </span>
+                  </label>
+                ))}
+                <p className="layer-caution">
+                  今の被害ではなく「想定される区域」です。色のない場所が安全という意味ではありません。
+                  色の意味（凡例）は{' '}
+                  <a href="https://disaportal.gsi.go.jp/" target="_blank" rel="noopener noreferrer">
+                    ハザードマップポータルサイト
+                  </a>
+                  で確かめてください（出典：同サイト）
+                </p>
+                <button
+                  className="layer-road"
+                  onClick={() => {
+                    setLayerOpen(false)
+                    setRoadOpen(true)
+                  }}
+                >
+                  🛣️ 道路の案内
+                </button>
+              </div>
+            )}
+          </div>
           {/* 地図上のポップアップ：選択中の一件をカードで重ねて表示 */}
           {selected && (
             <div className="map-popup" ref={popupRef}>
@@ -1037,6 +1273,20 @@ export default function App({ session }) {
               url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
               maxZoom={19}
             />
+            {HAZARD_LAYERS.filter((l) => layers.includes(l.key)).flatMap((l) =>
+              l.urls.map((u, i) => (
+                <TileLayer
+                  key={`${l.key}-${i}`}
+                  url={u}
+                  opacity={0.6}
+                  zIndex={10}
+                  minZoom={2}
+                  maxNativeZoom={17}
+                  maxZoom={19}
+                  attribution={HAZARD_ATTRIBUTION}
+                />
+              )),
+            )}
             {visible
               .filter((p) => p.isPublic)
               .map((p) => (
@@ -1206,6 +1456,111 @@ export default function App({ session }) {
         </div>
       )}
 
+      {emgForm && (
+        <div className="form-panel emg-panel" role="dialog" aria-label="非常時モードの切り替え">
+          <p className="panel-title">
+            {isEmergency ? '🚨 非常時モード（いま非常時）' : '🚨 非常時モードにする'}
+          </p>
+          <div className="form-row">
+            <label htmlFor="emg-hazard">災害</label>
+            <select
+              id="emg-hazard"
+              value={emgForm.hazard}
+              onChange={(e) => setEmgForm((f) => ({ ...f, hazard: e.target.value }))}
+            >
+              {EMERGENCY_HAZARDS.map((h) => (
+                <option key={h} value={h}>
+                  {h}
+                </option>
+              ))}
+            </select>
+          </div>
+          {LEVELED_HAZARDS.includes(emgForm.hazard) && (
+            <div className="form-row">
+              <label htmlFor="emg-level">レベル</label>
+              <select
+                id="emg-level"
+                value={emgForm.level}
+                onChange={(e) => setEmgForm((f) => ({ ...f, level: e.target.value }))}
+              >
+                <option value="">（出していない）</option>
+                {Object.keys(LEVELS).map((lv) => (
+                  <option key={lv} value={lv}>
+                    {levelLabel(Number(lv), emgForm.hazard)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div className="form-row">
+            <label htmlFor="emg-title">見出し</label>
+            <input
+              id="emg-title"
+              value={emgForm.title}
+              placeholder="例：名古屋市 大雨（12月5日）"
+              onChange={(e) => setEmgForm((f) => ({ ...f, title: e.target.value }))}
+            />
+          </div>
+          <div className="form-row">
+            <label htmlFor="emg-message">お知らせ</label>
+            <input
+              id="emg-message"
+              value={emgForm.message}
+              placeholder="例：川に近づかないでください"
+              onChange={(e) => setEmgForm((f) => ({ ...f, message: e.target.value }))}
+            />
+          </div>
+          <p className="form-note">
+            レベルは気象庁・自治体が発表したものをそのまま写してください。このボードから独自の警報や予報は出しません。非常時のあいだの投稿は、この事象に自動で紐づきます。
+          </p>
+          <div className="form-actions emg-actions">
+            {isEmergency && (
+              <button
+                className={`emg-off${emgForm.confirmOff ? ' emg-off-confirm' : ''}`}
+                onClick={() =>
+                  emgForm.confirmOff
+                    ? applyEmergency({ on: false })
+                    : setEmgForm((f) => ({ ...f, confirmOff: true }))
+                }
+              >
+                {emgForm.confirmOff ? 'もう一度押すと平時に戻します' : '平時に戻す'}
+              </button>
+            )}
+            <button className="emg-cancel" onClick={() => setEmgForm(null)}>
+              閉じる
+            </button>
+            <button
+              className="submit-button"
+              onClick={() => applyEmergency({ on: true, ...emgForm })}
+            >
+              {isEmergency ? '更新する' : '非常時にする'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {roadOpen && (
+        <div className="form-panel road-panel" role="dialog" aria-label="道路の案内">
+          <p className="panel-title">🛣️ 道路の案内</p>
+          {ROAD_LINKS.map((r) => (
+            <a key={r.key} className="road-link" href={r.url} target="_blank" rel="noopener noreferrer">
+              <span className="road-label">
+                {r.emoji} {r.label} ↗
+              </span>
+              <span className="road-note">{r.note}</span>
+            </a>
+          ))}
+          <p className="form-note form-warn">
+            記録がない道＝通れない道ではありません。記録がある道も、今通れるとは限りません。現地の通行止め・案内に従ってください。
+          </p>
+          <div className="form-actions">
+            <button className="emg-cancel" onClick={() => setRoadOpen(false)}>
+              閉じる
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 現在地・投稿は右下に固定（スクロールしても常に届く） */}
       <div className="fab-stack" ref={fabRef} style={{ bottom: 18 + fabRaise }}>
         {/* 投稿中はフォーム側の「現在地を使う」に任せて隠す（狭い画面の一覧ではCSSで非表示） */}
@@ -1223,6 +1578,7 @@ export default function App({ session }) {
           className={`fab${form ? ' fab-close' : ''}`}
           aria-label={form ? '投稿をやめる' : '投稿する'}
           onClick={() =>
+            setEmgForm(null) ||
             setForm(
               form
                 ? null

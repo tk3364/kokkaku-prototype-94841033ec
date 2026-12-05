@@ -15,6 +15,7 @@ function toPost(row, comments) {
     type: row.type,
     subtype: row.subtype || null,
     reviewState: row.review_state || 'approved',
+    incidentId: row.incident_id || null,
     mine: Boolean(row.created_by) && row.created_by === currentUserId,
     brand: row.brand || '',
     name: row.name,
@@ -65,6 +66,7 @@ export function subscribe(onChange) {
     .channel('board')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, onChange)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'comments' }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'app_state' }, onChange)
     .subscribe()
   return () => supabase.removeChannel(ch)
 }
@@ -131,6 +133,52 @@ export async function addComment(postId, text) {
   if (error) throw error
 }
 
+// 非常時モードの今の状態（1行だけの表）。003 を流していなければ平時として扱う
+export async function fetchAppState() {
+  const { data, error } = await supabase.from('app_state').select('*').eq('id', 1).maybeSingle()
+  if (error || !data) return null
+  return {
+    mode: data.mode,
+    hazard: data.hazard || '',
+    level: data.level ?? null,
+    title: data.title || '',
+    message: data.message || '',
+    incidentId: data.incident_id || null,
+    updatedAt: data.updated_at ? Date.parse(data.updated_at) : null,
+  }
+}
+
+// 事象の一覧（新しい順）
+export async function fetchIncidents() {
+  const { data, error } = await supabase
+    .from('incidents')
+    .select('*')
+    .order('started_at', { ascending: false })
+  if (error) return []
+  return (data || []).map((r) => ({
+    id: r.id,
+    name: r.name,
+    hazard: r.hazard,
+    area: r.area || '',
+    status: r.status,
+    startedAt: Date.parse(r.started_at),
+  }))
+}
+
+// デスク・管理者が非常時モードを切り替える。on=true で事象を立てる（または更新）、false で閉じる
+export async function setEmergency({ on, hazard, level, title, message, area }) {
+  const { data, error } = await supabase.rpc('set_emergency', {
+    p_on: on,
+    p_hazard: hazard || '',
+    p_level: level || null,
+    p_title: title || '',
+    p_message: message || '',
+    p_area: area || '',
+  })
+  if (error) throw error
+  return data
+}
+
 // エラーを日本語にする
 export function errorMessage(err) {
   const m = String(err?.message || err)
@@ -138,6 +186,7 @@ export function errorMessage(err) {
   if (m.includes('not_a_member')) return 'このアカウントは招待されていません'
   if (m.includes('empty_text')) return '内容が空です'
   if (m.includes('bad_subtype')) return '種類を選んでください'
+  if (m.includes('not_desk')) return '非常時モードの切り替えはデスク・管理者だけができます'
   if (m.includes('not_staff')) return 'この操作は記者・デスクだけができます'
   return '通信に失敗しました。もう一度お試しください'
 }

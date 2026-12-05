@@ -24,6 +24,7 @@
 `supabase/migrations/` の中のファイルを、番号の順に SQL Editor で実行する。何度流しても同じ結果になる。
 
 - `002_subtype_lifeline_review.sql`：危険の種類、ライフライン、事件の承認制、記者・デスクの役割
+- `003_emergency_incidents.sql`：非常時モード（デスク・管理者が切り替え）、事象の登録、非常時の投稿を事象に自動で紐づけ
 
 お試しデータを入れる場合は、そのあとに `supabase/seed.sql` を実行する（重複しない）。
 
