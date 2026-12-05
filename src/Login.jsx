@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './db.js'
 
-// 招待制のログイン。メールに届く6桁のコードを入力して入る。
+// 招待制のログイン。メールに届くリンクを開いて入る（いまの標準の文面はリンクだけ）。
+// メールの文面を数字（コード）入りに変えたら、コード入力でも入れる。
 // 会社のメールではセキュリティ機能がリンクを先に開いて無効にしてしまうことがあるため、
-// リンクではなくコード入力を基本にする。
+// 自前のメール送信（SMTP）を設定したら、文面をコードだけにする予定。
 export default function Login() {
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
@@ -16,7 +17,7 @@ export default function Login() {
     const hash = new URLSearchParams(window.location.hash.slice(1))
     if (hash.get('error')) {
       setMessage(
-        'メールのリンクが使えませんでした（有効期限切れ、または使用済み）。下でコードを受け取って入力してください。',
+        'メールのリンクが使えませんでした（有効期限切れ、または使用済み）。もう一度メールを送って、届いたらすぐにリンクを開いてください。会社のメールでは使えないことがあるため、そのときは個人のアドレスでお試しください。',
       )
       history.replaceState(null, '', window.location.pathname)
     }
@@ -68,7 +69,7 @@ export default function Login() {
             <p className="login-lead">
               招待された方のみご利用いただけます。
               <br />
-              メールアドレスを入れると、ログイン用の6桁のコードが届きます。
+              メールアドレスを入れると、ログイン用のメールが届きます。
             </p>
             <form className="login-form" onSubmit={sendCode}>
               <input
@@ -80,16 +81,19 @@ export default function Login() {
                 onChange={(e) => setEmail(e.target.value)}
               />
               <button type="submit" disabled={busy || !email.trim()}>
-                {busy ? '送信中…' : 'コードを送る'}
+                {busy ? '送信中…' : 'ログイン用のメールを送る'}
               </button>
             </form>
           </>
         ) : (
           <>
             <p className="login-lead">
-              <strong>{email}</strong> 宛に、6桁のコードを送りました。
+              <strong>{email}</strong> 宛に、ログイン用のメールを送りました。
               <br />
-              メールに書かれた数字を入力してください。
+              メールの中のリンクを開くと、ログインできます。
+            </p>
+            <p className="login-note">
+              メールに数字（コード）が書かれている場合は、ここに入力してもログインできます。
             </p>
             <form className="login-form" onSubmit={verify}>
               <input
@@ -116,16 +120,16 @@ export default function Login() {
                 setMessage('')
               }}
             >
-              アドレスを変える・コードを送り直す
+              アドレスを変える・メールを送り直す
             </button>
-            <p className="login-note">届かないときは迷惑メールもご確認ください。コードの有効期限は1時間です。</p>
+            <p className="login-note">届かないときは迷惑メールもご確認ください。リンクの有効期限は1時間です。</p>
           </>
         )}
 
         {message && <p className="login-error">{message}</p>}
 
         <p className="login-note">
-          招待されていないアドレスでもコードは届きますが、ログインしても内容は表示されません。
+          招待されていないアドレスでもメールは届きますが、ログインしても内容は表示されません。
         </p>
       </div>
     </div>
