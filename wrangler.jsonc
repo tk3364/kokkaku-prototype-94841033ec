@@ -1,0 +1,11 @@
+// Cloudflare Workers で、ビルドした画面（dist）をそのまま配る設定
+// name は Cloudflare の管理画面の「Project name」と同じにすること（違うとビルドが止まる）
+{
+  "name": "gokinjo-board-94841033ec",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // 一画面のアプリなので、知らないURLに来てもトップの画面を返す
+    "not_found_handling": "single-page-application"
+  }
+}

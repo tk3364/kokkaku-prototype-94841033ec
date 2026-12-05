@@ -3665,3 +3665,55 @@ html {
     background: #24282b;
   }
 }
+
+/* 赤い主ボタンの白字は 4.17:1。大きい文字（19px以上の太字）にして読みやすさの基準（3:1）を満たす */
+.fab:not(.fab-locate),
+.submit-button {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+/* 小さい文字のまま赤い面に乗るものは、濃い赤にする */
+.net-error {
+  background: #9e2a35;
+}
+
+.login-form button:hover:not(:disabled) {
+  color: #fff;
+  background: #9e2a35;
+}
+
+.emg-actions .submit-button {
+  font-size: 19px;
+  font-weight: 800;
+}
+
+/* 明るい表示での読みやすさの不足を直す（橙の淡い面の上の橙文字 4.48:1、補足の灰 3.5:1） */
+.react-change,
+.react-change .react-label,
+.react-change .react-count {
+  color: #2b2f36;
+}
+
+.form-note {
+  color: #2b2f36;
+}
+
+.form-note.form-warn {
+  color: #9e2a35;
+}
+
+@media (prefers-color-scheme: dark) {
+  .react-change,
+  .react-change .react-label,
+  .react-change .react-count {
+    color: #f6b98f;
+  }
+  .form-note {
+    color: #c9d3d0;
+  }
+  .form-note.form-warn {
+    color: #fbe3e4;
+  }
+}
