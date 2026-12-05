@@ -3469,3 +3469,199 @@ html {
     white-space: nowrap;
   }
 }
+
+/* ==========================================================
+   ダークモード（端末の設定が「ダーク」のときだけ）
+   停電中の電池の節約と、暗い部屋でのまぶしさを抑えるため。
+   地図のタイルは明るいまま（道路や想定区域の色の意味を変えないため）
+   地  #0B0D11 ／ 面 #141A24 ／ 浮く板 #1C1A1F ／ 操作の面 #24282B
+   ========================================================== */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --ink: #f1faee;
+    --paper: #141a24;
+    --ground: #0b0d11;
+    --mute: #c9d3d0;
+    --hair: #24282b;
+    --control: #24282b;
+    --sub: #2f6f73;
+    --sub-pale: #1c1a1f;
+    --navy-pale: #1c1a1f;
+    --float-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
+  }
+
+  body,
+  .app {
+    color: #f1faee;
+    background: #0b0d11;
+  }
+
+  /* 一覧の地（カードとカードのあいだ） */
+  .cards {
+    background: #0b0d11;
+  }
+
+  /* 補足の文字（灰）は明るい灰に */
+  .time,
+  .title-brand,
+  .title-area,
+  .board-time,
+  .board-more,
+  .loc-private,
+  .cooldown-note,
+  .layer-note,
+  .layer-caution,
+  .road-note,
+  .form-note,
+  .login-note,
+  .login-lead {
+    color: #c9d3d0;
+  }
+
+  /* 浮かぶ板（投稿フォーム・非常時パネル・道路の案内・重ねる地図） */
+  .form-panel,
+  .layer-panel,
+  .login-box {
+    background: #1c1a1f;
+    color: #f1faee;
+  }
+
+  .form-panel input,
+  .form-panel select,
+  .comment-form input,
+  .login-form input {
+    color: #f1faee;
+    background: #24282b;
+  }
+
+  .card-selected .comment-form input {
+    background: #141a24;
+  }
+
+  /* リアクション：淡い面をやめ、操作の面＋系統の明るい色の文字 */
+  .react-btn,
+  .react-keep,
+  .react-change,
+  .react-report {
+    background: #24282b;
+  }
+  .react-keep,
+  .react-keep .react-label,
+  .react-keep .react-count {
+    color: #b4d6b9;
+  }
+  .react-change,
+  .react-change .react-label,
+  .react-change .react-count {
+    color: #f6b98f;
+  }
+  .react-report,
+  .react-report .react-label,
+  .react-report .react-count {
+    color: #f2878f;
+  }
+
+  /* 種類・事象のしるし */
+  .subtype-danger,
+  .form-warn {
+    color: #fbe3e4;
+    background: #9e2a35;
+  }
+  .incident-chip {
+    color: #e3f3f3;
+    background: #2f6f73;
+  }
+
+  /* 事件の確認待ち */
+  .review-banner {
+    background: #24282b;
+    border-left-color: #e9c46a;
+  }
+  .review-rejected {
+    border-left-color: #6c7a80;
+  }
+
+  /* 地図に浮かぶボタン（明るい面を暗い面に） */
+  .layer-btn,
+  .emg-road,
+  .road-link {
+    color: #f1faee;
+    background: #24282b;
+  }
+  .road-link:hover {
+    background: #2f6f73;
+  }
+  .layer-btn-on {
+    color: #141a24;
+    background: #f1faee;
+  }
+  .layer-option:hover {
+    background: #24282b;
+  }
+  .layer-option input {
+    accent-color: #a8dadc;
+  }
+  .layer-caution a {
+    color: #a8dadc;
+  }
+
+  /* 地図の部品（縮尺・出典・ズーム） */
+  .leaflet-container .leaflet-control-attribution,
+  .leaflet-control-scale-line {
+    color: #f1faee;
+    background: rgba(20, 26, 36, 0.88);
+  }
+  .leaflet-control-scale-line {
+    border-color: #f1faee;
+  }
+  .leaflet-container .leaflet-control-attribution a {
+    color: #a8dadc;
+  }
+  .leaflet-container {
+    background: #1c1a1f;
+  }
+
+  /* 地図の上に出すカード（選択中の一件） */
+  .map-popup .card-selected {
+    background: #141a24;
+  }
+
+  /* 投稿フォーム */
+  .form-row label,
+  .form-check {
+    color: #f1faee;
+  }
+  .subtype-option.subtype-active {
+    color: #141a24;
+    background: #f1faee;
+  }
+  .pos-none {
+    color: #f2878f;
+  }
+  .pos-ok {
+    color: #b4d6b9;
+  }
+
+  /* ログイン画面 */
+  .login {
+    background: #0b0d11;
+  }
+  .login-sent {
+    background: #24282b;
+  }
+  .login-sent-main {
+    color: #f1faee;
+  }
+  .login-sent-sub,
+  .login-retry {
+    color: #c9d3d0;
+  }
+  .login-error {
+    color: #f2878f;
+  }
+  .login-form button:disabled {
+    color: #c9d3d0;
+    background: #24282b;
+  }
+}
