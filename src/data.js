@@ -1,4 +1,4 @@
-// ダミーデータ：名古屋市中心部の周辺に32件（16種類×2件、非公開4件を含む）
+// ダミーデータ：名古屋市中心部の周辺に34件（17種類×2件、非公開4件を含む）
 // 位置(lat/lng)は全件で必ず保持する。isPublic=false は「地図に出さない」だけで座標は消えない。
 // 見出しは「brand（ブランド） name（店舗名） area（所在地）」の3点で構成する。
 // body は掲示板の1件目の書き込み。以降の書き込みは comments に積み上がる。
@@ -23,6 +23,7 @@ export const TYPE_ORDER = [
   'トイレ',
   '宿泊施設',
   '避難所',
+  'ライフライン',
   '危険地帯',
 ]
 
@@ -42,6 +43,7 @@ export const TYPE_EMOJI = {
   トイレ: '🚻',
   宿泊施設: '🛏️',
   避難所: '🏫',
+  ライフライン: '🔌',
   危険地帯: '⛔',
 }
 
@@ -62,6 +64,7 @@ const COLOR_MEDICAL = '#1D3557' // 医療：病院（紺の濃い段）
 const COLOR_MONEY = '#E9C46A' // 燃料・お金：ガソリン・ATM（黄）
 const COLOR_SUPPLY = '#F08A4B' // 物資（橙）
 const COLOR_STAY = '#6C7A80' // 滞在：宿泊・避難所（灰）
+const COLOR_LIFELINE = '#A38A3B' // ライフライン：停電・断水・ガス・通信（黄の濃い段）
 const COLOR_DANGER = '#E63946' // 危険：近づかない方がよい場所（赤・最優先）
 
 export const TYPE_COLORS = {
@@ -80,6 +83,7 @@ export const TYPE_COLORS = {
   トイレ: COLOR_HYGIENE,
   宿泊施設: COLOR_STAY,
   避難所: COLOR_STAY,
+  ライフライン: COLOR_LIFELINE,
   危険地帯: COLOR_DANGER,
 }
 
@@ -92,12 +96,49 @@ const EDGE = {
   [COLOR_MONEY]: '#A38A3B',
   [COLOR_SUPPLY]: '#A8552E',
   [COLOR_STAY]: '#2B2F36',
+  [COLOR_LIFELINE]: '#2B2F36',
   [COLOR_DANGER]: '#9E2A35',
 }
 
 export const TYPE_EDGES = Object.fromEntries(
   Object.entries(TYPE_COLORS).map(([type, color]) => [type, EDGE[color]]),
 )
+
+// 危険地帯とライフラインは「種類」を選ぶ。地図のピンは種類の絵文字で描き、一覧には文字でも出す
+// 危険地帯の「事件」は承認制：記者・デスクが確認するまで、投稿した本人と記者・デスクにしか見えない
+export const SUBTYPES = {
+  危険地帯: [
+    { key: '浸水・冠水', emoji: '🌊' },
+    { key: '土砂', emoji: '⛰️' },
+    { key: '倒壊', emoji: '🏚️' },
+    { key: '火災・煙', emoji: '🔥' },
+    { key: '事故・規制', emoji: '🚧' },
+    { key: '事件', emoji: '🚨' },
+    { key: 'その他', emoji: '⛔' },
+  ],
+  ライフライン: [
+    { key: '停電', emoji: '⚡' },
+    { key: '断水', emoji: '🚱' },
+    { key: 'ガス', emoji: '💨' },
+    { key: '通信', emoji: '📶' },
+  ],
+}
+
+export const REVIEWED_SUBTYPES = ['事件']
+
+export function subtypeEmoji(type, subtype) {
+  return (SUBTYPES[type] || []).find((s) => s.key === subtype)?.emoji || null
+}
+
+// 状態（ok / limited / closed）の呼び方はジャンルで変える。保存する値は共通
+const STATUS_WORDS = {
+  危険地帯: { ok: '解消', limited: '注意', closed: '危険・通行止め' },
+  ライフライン: { ok: '復旧', limited: '一部で停止', closed: '停止中' },
+}
+
+export function statusLabel(type, status) {
+  return STATUS_WORDS[type]?.[status] || STATUS_META[status]?.label || STATUS_META.ok.label
+}
 
 const now = Date.now()
 const ago = (min) => now - min * 60000
@@ -164,6 +205,13 @@ export const initialPosts = [
   { id: 'p30', type: '避難所', brand: '', name: '千種中学校', area: '千種区今池南', body: 'もう満員で入れないようです。受付で近隣の避難所を案内されました。', lat: 35.1664, lng: 136.9325, isPublic: true, createdAt: ago(58), status: 'closed', changeCount: 1, lastChangedAt: ago(45), comments: [{ id: 'c3', text: '東山小はまだ空きがあるそうです', createdAt: ago(40) }] },
 
   // ---- 危険地帯（近づかない方がよい場所。status は 制限あり=注意 / 休止・閉鎖=通行止め として使う）----
-  { id: 'p31', type: '危険地帯', brand: '', name: '桜通大津交差点', area: '中区錦3丁目', body: '信号が消えていて車が止まりません。歩行者は迂回してください。', lat: 35.1712, lng: 136.9068, isPublic: true, createdAt: ago(42), status: 'closed', confirmCount: 3, lastConfirmedAt: ago(20) },
-  { id: 'p32', type: '危険地帯', brand: '', name: '大須商店街 仁王門通', area: '中区大須3丁目', body: 'ガラスの破片が散乱。夜は見えないので注意。', lat: 35.1592, lng: 136.9048, isPublic: true, createdAt: ago(70), status: 'limited' },
+  { id: 'p31', type: '危険地帯', brand: '', name: '桜通大津交差点', area: '中区錦3丁目', body: '信号が消えていて車が止まりません。歩行者は迂回してください。', lat: 35.1712, lng: 136.9068, isPublic: true, createdAt: ago(42), status: 'closed', subtype: '事故・規制', confirmCount: 3, lastConfirmedAt: ago(20) },
+  { id: 'p32', type: '危険地帯', brand: '', name: '大須商店街 仁王門通', area: '中区大須3丁目', body: 'ガラスの破片が散乱。夜は見えないので注意。', lat: 35.1592, lng: 136.9048, isPublic: true, createdAt: ago(70), status: 'limited', subtype: '倒壊' },
+
+  // ---- ライフライン ----
+  { id: 'p33', type: 'ライフライン', subtype: '停電', brand: '', name: '覚王山の一帯', area: '千種区覚王山通', body: '朝から停電しています。信号も一部消えています。', lat: 35.1706, lng: 136.9487, isPublic: true, createdAt: ago(26), status: 'closed' },
+  { id: 'p34', type: 'ライフライン', subtype: '断水', brand: '', name: '大曽根の一帯', area: '北区大曽根', body: '水が出ません。給水車の情報があれば教えてください。', lat: 35.1916, lng: 136.9363, isPublic: true, createdAt: ago(48), status: 'limited' },
+
+  // ---- 確認待ちの事件（ほかの住民の投稿。記者・デスクにだけ見える）----
+  { id: 'p35', type: '危険地帯', subtype: '事件', reviewState: 'pending', brand: '', name: '金山駅 北口', area: '中区金山1丁目', body: '警察が北口を規制していて通れません。理由は分かりません。', lat: 35.1441, lng: 136.9007, isPublic: true, createdAt: ago(12), status: 'closed' },
 ]

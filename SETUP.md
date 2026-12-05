@@ -20,6 +20,13 @@
 2. このリポジトリの `supabase/schema.sql` の中身を**全部貼り付け**て **Run**
 3. `Success. No rows returned` と出れば完了
 
+### 1-2b. 追加の変更（migrations）を順に流す
+`supabase/migrations/` の中のファイルを、番号の順に SQL Editor で実行する。何度流しても同じ結果になる。
+
+- `002_subtype_lifeline_review.sql`：危険の種類、ライフライン、事件の承認制、記者・デスクの役割
+
+お試しデータを入れる場合は、そのあとに `supabase/seed.sql` を実行する（重複しない）。
+
 ### 1-3. 自分を招待リストに入れる
 SQL Editor で、使う人のメールアドレスを登録します（後から何度でも追加できます）。
 
@@ -90,6 +97,7 @@ npm run dev
 ## 運用メモ
 
 - **人を増やす**：SQL Editor で `insert into allowed_emails ...` を実行するだけ
+- **記者・デスクにする**：`update members set role = 'desk' where email = '...';`（記者は `'reporter'`、管理者は `'admin'`）。事件の投稿を公開できるようになる
 - **人を外す**：`delete from members where email = '...';` と `delete from allowed_emails where email = '...';`
 - **投稿を消す**：`delete from posts where id = '...';`（削除依頼3件超で自動削除もされます）
 - **5分に1回の制限**：データベース側で強制しています。画面を再読み込みしても回避できません

@@ -3055,3 +3055,87 @@ html {
   line-height: 1.6;
   color: #9e2a35;
 }
+
+/* ---------- 危険地帯・ライフラインの種類 ---------- */
+
+.subtype-chip {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--control);
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+
+.subtype-danger {
+  color: #9e2a35;
+  background: #fbe3e4;
+}
+
+.subtype-option.subtype-active {
+  color: #fff;
+  background: var(--ink);
+}
+
+.form-warn {
+  color: #9e2a35;
+  background: #fbe3e4;
+  padding: 8px 10px;
+  line-height: 1.6;
+}
+
+/* ---------- 事件の承認待ち ---------- */
+
+.review-banner {
+  margin: 2px 0 8px;
+  padding: 10px 12px;
+  background: #faf3de;
+  border-left: 4px solid #e9c46a;
+}
+
+.review-rejected {
+  background: var(--control);
+  border-left-color: var(--mute);
+}
+
+.review-text {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.review-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.review-actions button {
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  cursor: pointer;
+}
+
+.review-ok {
+  color: #fff;
+  background: #3d6647;
+}
+
+.review-ng {
+  color: var(--ink);
+  background: var(--control);
+}
+
+/* お試しモードの「見え方」切り替え（ヘッダー右） */
+.role-switch {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.role-switch select {
+  font-size: 14px;
+  min-height: 36px;
+}

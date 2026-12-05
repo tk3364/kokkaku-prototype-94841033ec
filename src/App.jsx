@@ -12,7 +12,18 @@ import {
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import './App.css'
-import { initialPosts, TYPE_ORDER, TYPE_EMOJI, TYPE_COLORS, TYPE_EDGES, STATUS_META } from './data.js'
+import {
+  initialPosts,
+  TYPE_ORDER,
+  TYPE_EMOJI,
+  TYPE_COLORS,
+  TYPE_EDGES,
+  STATUS_META,
+  SUBTYPES,
+  REVIEWED_SUBTYPES,
+  subtypeEmoji,
+  statusLabel,
+} from './data.js'
 import * as db from './db.js'
 
 const CENTER = [35.1676, 136.9066] // 名古屋市中心部（栄・伏見あたり）
@@ -45,7 +56,7 @@ function pinIcon(post, selected, updated) {
   }${updated ? ' pin-updated' : ''}`
   return L.divIcon({
     className: 'pin-wrap',
-    html: `<div class="${cls}" style="background:${iconFill(post.type)};border-color:${danger ? iconEdge(post.type) : iconFill(post.type)}"><span class="pin-emoji" role="img" aria-label="${post.type}">${TYPE_EMOJI[post.type] || '📍'}</span></div>`,
+    html: `<div class="${cls}" style="background:${iconFill(post.type)};border-color:${danger ? iconEdge(post.type) : iconFill(post.type)}"><span class="pin-emoji" role="img" aria-label="${post.subtype ? `${post.type}・${post.subtype}` : post.type}">${iconEmoji(post)}</span></div>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
   })
@@ -103,6 +114,11 @@ const DANGER = '危険地帯'
 
 function iconFill(type) {
   return TYPE_COLORS[type] || '#6C7A80'
+}
+
+// 絵文字：危険地帯とライフラインは種類の絵文字、それ以外はジャンルの絵文字
+function iconEmoji(post) {
+  return subtypeEmoji(post.type, post.subtype) || TYPE_EMOJI[post.type] || '📍'
 }
 
 function iconEdge(type) {
@@ -171,6 +187,9 @@ export default function App({ session }) {
   const [posts, setPosts] = useState(db.isLive ? [] : initialPosts)
   const [loading, setLoading] = useState(db.isLive)
   const [netError, setNetError] = useState('')
+  // 役割。お試しモードでは「住民として見る／記者・デスクとして見る」を切り替えられる
+  const [role, setRole] = useState('member')
+  const isStaff = ['reporter', 'desk', 'admin'].includes(role)
   const [selectedId, setSelectedId] = useState(null)
   const [filterType, setFilterType] = useState(null) // null=すべて。一覧と地図の両方に効く
   const [sortMode, setSortMode] = useState('new')
@@ -221,12 +240,15 @@ export default function App({ session }) {
   // DB から読み込み、誰かの更新を受け取ったら読み直す
   async function reload() {
     try {
-      const [rows, cools, member] = await Promise.all([
+      db.setCurrentUser(session?.user?.id)
+      const [rows, cools, member, myRole] = await Promise.all([
         db.fetchPosts(),
         db.fetchMyCooldowns(),
         db.checkMember(),
+        db.fetchMyRole().catch(() => 'member'),
       ])
       setPosts(rows)
+      setRole(myRole)
       setLastActionAt(cools)
       setNetError(
         member
@@ -382,10 +404,13 @@ export default function App({ session }) {
 
   const selected = posts.find((p) => p.id === selectedId) || null
 
-  const visible = useMemo(
-    () => (filterType ? posts.filter((p) => p.type === filterType) : posts),
-    [posts, filterType],
-  )
+  // 確認待ち・非公開の投稿は、投稿した本人と記者・デスクにだけ見せる（本番はデータベース側でも守る）
+  const visible = useMemo(() => {
+    const allowed = posts.filter(
+      (p) => (p.reviewState || 'approved') === 'approved' || p.mine || isStaff,
+    )
+    return filterType ? allowed.filter((p) => p.type === filterType) : allowed
+  }, [posts, filterType, isStaff])
   const sorted = useMemo(() => {
     const arr = [...visible]
     const byNew = (a, b) => lastActivityAt(b) - lastActivityAt(a) // 最終更新が新しい順
@@ -564,12 +589,34 @@ export default function App({ session }) {
     markAction(id, 'report')
   }
 
+  // 記者・デスクが確認待ちの投稿を公開する／しない
+  function reviewPost(e, id, approve) {
+    e.stopPropagation()
+    if (db.isLive) {
+      ;(async () => {
+        try {
+          await db.reviewPost(id, approve)
+          await reload()
+          setNetError('')
+        } catch (err) {
+          setNetError(db.errorMessage(err))
+        }
+      })()
+      return
+    }
+    setPosts((prev) =>
+      prev.map((q) => (q.id === id ? { ...q, reviewState: approve ? 'approved' : 'rejected' } : q)),
+    )
+  }
+
   // 同じ場所への投稿かどうか。ジャンルが違えば別の投稿として扱う（同じ建物のトイレとATM等）
   function findDuplicate(cand) {
     const norm = (s) => (s || '').trim().replace(/\s+/g, '').toLowerCase()
     const key = norm(cand.brand) + norm(cand.name)
     return posts.find((p) => {
       if (p.type !== cand.type) return false
+      if ((p.subtype || '') !== (cand.subtype || '')) return false
+      if ((p.reviewState || 'approved') !== 'approved') return false
       const sameName = key.length > 0 && norm(p.brand) + norm(p.name) === key
       const near = distanceMeters([p.lat, p.lng], [cand.lat, cand.lng]) <= 30
       return sameName || near
@@ -578,9 +625,14 @@ export default function App({ session }) {
 
   function submitForm() {
     if (!form || !form.name.trim() || !form.text.trim() || !form.pos) return
+    if (SUBTYPES[form.type] && !form.subtype) return
+    const needsReview = REVIEWED_SUBTYPES.includes(form.subtype) && form.type === DANGER
     const p = {
       id: `u${Date.now()}`,
       type: form.type,
+      subtype: SUBTYPES[form.type] ? form.subtype : null,
+      reviewState: needsReview && !isStaff ? 'pending' : 'approved',
+      mine: true,
       brand: form.brand.trim(),
       name: form.name.trim(),
       area: form.area.trim(),
@@ -616,8 +668,8 @@ export default function App({ session }) {
       return
     }
 
-    // 同じ場所・同じジャンルの投稿が既にあれば、新規に立てず書き込みとして足す
-    const dup = findDuplicate(p)
+    // 同じ場所・同じジャンルの投稿が既にあれば、新規に立てず書き込みとして足す（確認待ちは統合しない）
+    const dup = p.reviewState === 'approved' ? findDuplicate(p) : null
     if (dup) {
       setPosts((prev) =>
         prev.map((q) =>
@@ -664,12 +716,17 @@ export default function App({ session }) {
             role="img"
             aria-label={p.type}
           >
-            <span className="icon-glyph">{TYPE_EMOJI[p.type]}</span>
+            <span className="icon-glyph">{iconEmoji(p)}</span>
           </div>
           <div className="card-main">
             <div className="card-top">
               <div className="card-chips">
                 <span className="type-chip">{p.type}</span>
+                {p.subtype && (
+                  <span className={`subtype-chip${p.type === DANGER ? ' subtype-danger' : ''}`}>
+                    {subtypeEmoji(p.type, p.subtype)} {p.subtype}
+                  </span>
+                )}
                 <span
                   className={`status-badge status-select-wrap st-${p.status || 'ok'}`}
                   onClick={(e) => e.stopPropagation()}
@@ -677,17 +734,17 @@ export default function App({ session }) {
                   <select
                     value={p.status || 'ok'}
                     disabled={cooldownRemaining(p.id, 'status') > 0}
-                    aria-label="営業状態を変更（5分に1回）"
+                    aria-label="状態を変更（5分に1回）"
                     title={
                       cooldownRemaining(p.id, 'status') > 0
                         ? '状態の変更は5分に1回です'
-                        : '営業状態を変更できます'
+                        : '状態を変更できます'
                     }
                     onChange={(e) => changeStatus(p.id, e.target.value)}
                   >
-                    {Object.entries(STATUS_META).map(([k, m]) => (
+                    {Object.keys(STATUS_META).map((k) => (
                       <option key={k} value={k}>
-                        {m.label}
+                        {statusLabel(p.type, k)}
                       </option>
                     ))}
                   </select>
@@ -705,6 +762,29 @@ export default function App({ session }) {
                 {timeLabel(lastActivityAt(p))}
               </span>
             </div>
+            {p.reviewState === 'pending' && (
+              <div className="review-banner" onClick={(e) => e.stopPropagation()}>
+                <p className="review-text">
+                  🕒 確認待ち：記者・デスクが確認してから公開されます。今は
+                  {isStaff ? '投稿した人と記者・デスク' : 'あなたと記者・デスク'}にだけ見えています。
+                </p>
+                {isStaff && (
+                  <div className="review-actions">
+                    <button className="review-ok" onClick={(e) => reviewPost(e, p.id, true)}>
+                      公開する
+                    </button>
+                    <button className="review-ng" onClick={(e) => reviewPost(e, p.id, false)}>
+                      公開しない
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+            {p.reviewState === 'rejected' && (
+              <div className="review-banner review-rejected">
+                <p className="review-text">この投稿は公開されませんでした（投稿した人と記者・デスクにだけ見えています）。</p>
+              </div>
+            )}
             <h3 className="card-title">
               {p.brand && <span className="title-brand">{p.brand}</span>}
               <span className="title-name">{p.name}</span>
@@ -814,6 +894,19 @@ export default function App({ session }) {
         <h1 className="header-title">
           ご近所情報ボード <span className="proto-tag">骨格プロトタイプ</span>
         </h1>
+        {!db.isLive && (
+          <span className="genre-select-wrap role-switch">
+            <select
+              value={isStaff ? 'desk' : 'member'}
+              aria-label="お試し：見え方の切り替え"
+              title="お試しモードだけの切り替えです"
+              onChange={(e) => setRole(e.target.value)}
+            >
+              <option value="member">👤 住民として見る</option>
+              <option value="desk">📰 記者・デスクとして見る</option>
+            </select>
+          </span>
+        )}
         {db.isLive && session && (
           <button
             className="signout"
@@ -974,11 +1067,16 @@ export default function App({ session }) {
       {form && (
         <div className="form-panel">
           <div className="form-row">
-            <label htmlFor="form-type">種類</label>
+            <label htmlFor="form-type">ジャンル</label>
             <select
               id="form-type"
               value={form.type}
-              onChange={(e) => setForm({ ...form, type: e.target.value })}
+              onChange={(e) => {
+                const type = e.target.value
+                // 危険地帯・ライフラインは「起きていること」を知らせる投稿なので、初期値を停止側にする
+                const status = type === DANGER || type === 'ライフライン' ? 'closed' : 'ok'
+                setForm((f) => ({ ...f, type, subtype: '', status }))
+              }}
             >
               {TYPE_ORDER.map((t) => (
                 <option key={t} value={t}>
@@ -987,13 +1085,35 @@ export default function App({ session }) {
               ))}
             </select>
           </div>
+          {SUBTYPES[form.type] && (
+            <div className="form-row">
+              <label>種類</label>
+              <div className="status-select" role="group" aria-label="種類">
+                {SUBTYPES[form.type].map((st) => (
+                  <button
+                    key={st.key}
+                    type="button"
+                    className={`status-option subtype-option${form.subtype === st.key ? ' subtype-active' : ''}`}
+                    onClick={() => setForm((f) => ({ ...f, subtype: st.key }))}
+                  >
+                    {st.emoji} {st.key}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {form.type === DANGER && REVIEWED_SUBTYPES.includes(form.subtype) && (
+            <p className="form-note form-warn">
+              人物について（名前・顔・服装・車のナンバーなど）は書かないでください。記者・デスクが確認してから公開されます。
+            </p>
+          )}
           <div className="form-row">
             <label htmlFor="form-brand">ブランド</label>
             <input
               id="form-brand"
               value={form.brand}
               placeholder="例：セブンイレブン（なければ空欄）"
-              onChange={(e) => setForm({ ...form, brand: e.target.value })}
+              onChange={(e) => setForm((f) => ({ ...f, brand: e.target.value }))}
             />
           </div>
           <div className="form-row">
@@ -1002,7 +1122,7 @@ export default function App({ session }) {
               id="form-name"
               value={form.name}
               placeholder="例：水道町店"
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
             />
           </div>
           <div className="form-row">
@@ -1011,7 +1131,7 @@ export default function App({ session }) {
               id="form-area"
               value={form.area}
               placeholder="例：中央区水道町"
-              onChange={(e) => setForm({ ...form, area: e.target.value })}
+              onChange={(e) => setForm((f) => ({ ...f, area: e.target.value }))}
             />
           </div>
           <div className="form-row">
@@ -1020,20 +1140,20 @@ export default function App({ session }) {
               id="form-text"
               value={form.text}
               placeholder="例：トイレ開放中。紙もあります"
-              onChange={(e) => setForm({ ...form, text: e.target.value })}
+              onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
             />
           </div>
           <div className="form-row">
             <label>状態</label>
             <div className="status-select" role="group" aria-label="営業状態">
-              {Object.entries(STATUS_META).map(([key, meta]) => (
+              {Object.keys(STATUS_META).map((key) => (
                 <button
                   key={key}
                   type="button"
                   className={`status-option st-${key}${form.status === key ? ' status-option-active' : ''}`}
-                  onClick={() => setForm({ ...form, status: key })}
+                  onClick={() => setForm((f) => ({ ...f, status: key }))}
                 >
-                  {meta.label}
+                  {statusLabel(form.type, key)}
                 </button>
               ))}
             </div>
@@ -1065,7 +1185,7 @@ export default function App({ session }) {
             <input
               type="checkbox"
               checked={form.isPublic}
-              onChange={(e) => setForm({ ...form, isPublic: e.target.checked })}
+              onChange={(e) => setForm((f) => ({ ...f, isPublic: e.target.checked }))}
             />
             地図に正確な場所を表示する（公開）
           </label>
@@ -1075,7 +1195,9 @@ export default function App({ session }) {
           <div className="form-actions">
             <button
               className="submit-button"
-              disabled={!form.name.trim() || !form.text.trim() || !form.pos}
+              disabled={
+                !form.name.trim() || !form.text.trim() || !form.pos || (SUBTYPES[form.type] && !form.subtype)
+              }
               onClick={submitForm}
             >
               投稿する
@@ -1106,6 +1228,7 @@ export default function App({ session }) {
                 ? null
                 : {
                     type: 'トイレ',
+                    subtype: '',
                     brand: '',
                     name: '',
                     area: '',

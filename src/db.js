@@ -13,6 +13,9 @@ function toPost(row, comments) {
   return {
     id: row.id,
     type: row.type,
+    subtype: row.subtype || null,
+    reviewState: row.review_state || 'approved',
+    mine: Boolean(row.created_by) && row.created_by === currentUserId,
     brand: row.brand || '',
     name: row.name,
     area: row.area || '',
@@ -29,6 +32,12 @@ function toPost(row, comments) {
     createdAt: Date.parse(row.created_at),
     comments: comments || [],
   }
+}
+
+// 自分の投稿かどうかを見分けるために、ログイン中のユーザーIDを覚えておく
+let currentUserId = null
+export function setCurrentUser(id) {
+  currentUserId = id || null
 }
 
 function toComment(row) {
@@ -79,6 +88,7 @@ export async function checkMember() {
 export async function createPost(p) {
   const { data, error } = await supabase.rpc('create_post', {
     p_type: p.type,
+    p_subtype: p.subtype || null,
     p_brand: p.brand,
     p_name: p.name,
     p_area: p.area,
@@ -90,6 +100,19 @@ export async function createPost(p) {
   })
   if (error) throw error
   return data // 投稿 id（統合された場合は既存の id）
+}
+
+// 自分の役割：member / reporter / desk / admin
+export async function fetchMyRole() {
+  const { data, error } = await supabase.rpc('my_role')
+  if (error) throw error
+  return data || 'member'
+}
+
+// 記者・デスクが、確認待ちの投稿を公開する（true）／しない（false）
+export async function reviewPost(postId, approve) {
+  const { error } = await supabase.rpc('review_post', { p_post: postId, p_approve: approve })
+  if (error) throw error
 }
 
 export async function reactPost(postId, kind) {
@@ -114,5 +137,7 @@ export function errorMessage(err) {
   if (m.includes('cooldown')) return '同じ項目の操作は5分に1回です'
   if (m.includes('not_a_member')) return 'このアカウントは招待されていません'
   if (m.includes('empty_text')) return '内容が空です'
+  if (m.includes('bad_subtype')) return '種類を選んでください'
+  if (m.includes('not_staff')) return 'この操作は記者・デスクだけができます'
   return '通信に失敗しました。もう一度お試しください'
 }
