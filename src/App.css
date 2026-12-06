@@ -3643,9 +3643,15 @@ html {
     color: #b4d6b9;
   }
 
-  /* ログイン画面 */
+  /* ログイン画面（暗い表示では枠が見えるので、内側に余白を取る） */
   .login {
     background: #0b0d11;
+  }
+  .login-box {
+    padding: 0 24px 22px;
+  }
+  .login-title {
+    padding-top: 22px;
   }
   .login-sent {
     background: #24282b;
