@@ -35,6 +35,12 @@ import {
   HAZARD_TO_LAYER,
   ROAD_LINKS,
   NORMAL_STATE,
+  isShownOfficial,
+  officialRank,
+  officialLabel,
+  officialColor,
+  officialWhere,
+  JMA_WARNING_URL,
 } from './emergency.js'
 
 const CENTER = [35.1676, 136.9066] // 名古屋市中心部（栄・伏見あたり）
@@ -116,6 +122,22 @@ const SORT_OPTIONS = [
   { value: 'confirm', label: '継続中の報告が多い順' },
   { value: 'active', label: '書き込みが多い順' },
   { value: 'type', label: 'ジャンル順' },
+]
+
+// お試しモードの気象庁の発表（見本）
+const DEMO_OFFICIAL = [
+  {
+    key: 'weather:230000:大雨',
+    category: 'weather',
+    hazard: '大雨',
+    prefName: '愛知県',
+    level: 3,
+    label: 'レベル3大雨警報',
+    areas: ['名古屋市', '一宮市'],
+    headline: '低い土地の浸水や河川の増水に警戒してください。',
+    active: true,
+    reportTime: Date.now() - 25 * 60 * 1000,
+  },
 ]
 
 // 非常時だけ出す並び（危険地帯→ライフライン→そのほかは使える順）
@@ -209,6 +231,9 @@ export default function App({ session }) {
   const [emergency, setEmergencyState] = useState(NORMAL_STATE)
   const isEmergency = emergency.mode === 'emergency'
   const [incidents, setIncidents] = useState([])
+  // 気象庁の発表（本番は気象庁のデータを1分ごとに取り込んだもの。お試しは見本）
+  const [officialAlerts, setOfficialAlerts] = useState(db.isLive ? [] : DEMO_OFFICIAL)
+  const [officialOpen, setOfficialOpen] = useState(false)
   const [filterIncident, setFilterIncident] = useState(null)
   const [emgForm, setEmgForm] = useState(null) // デスク用の切り替えパネル
   // 想定区域の地図（重ねる地図）と道路の案内
@@ -266,18 +291,20 @@ export default function App({ session }) {
   async function reload() {
     try {
       db.setCurrentUser(session?.user?.id)
-      const [rows, cools, member, myRole, appState, incs] = await Promise.all([
+      const [rows, cools, member, myRole, appState, incs, officials] = await Promise.all([
         db.fetchPosts(),
         db.fetchMyCooldowns(),
         db.checkMember(),
         db.fetchMyRole().catch(() => 'member'),
         db.fetchAppState().catch(() => null),
         db.fetchIncidents().catch(() => []),
+        db.fetchOfficialAlerts().catch(() => []),
       ])
       setPosts(rows)
       setRole(myRole)
       setEmergencyState(appState || NORMAL_STATE)
       setIncidents(incs)
+      setOfficialAlerts(officials)
       setLastActionAt(cools)
       setNetError(
         member
@@ -357,6 +384,7 @@ export default function App({ session }) {
       }
       setEmergencyState({
         mode: 'emergency',
+        source: 'manual',
         hazard: next.hazard,
         level,
         title: next.title.trim(),
@@ -383,6 +411,46 @@ export default function App({ session }) {
       confirmOff: false,
     })
   }
+
+  // お試しモードだけ：気象庁がレベル4を出したときの自動切り替えを再現する
+  function simulateAuto() {
+    const alert = {
+      key: 'weather:230000:土砂災害',
+      category: 'weather',
+      hazard: '土砂災害',
+      prefName: '愛知県',
+      level: 4,
+      label: 'レベル4土砂災害危険警報',
+      areas: ['豊田市', '岡崎市'],
+      headline: '土砂災害に厳重に警戒してください。',
+      active: true,
+      reportTime: Date.now(),
+    }
+    setOfficialAlerts((prev) => [alert, ...prev.filter((a) => a.key !== alert.key)])
+    const incId = emergency.incidentId || `i${Date.now()}`
+    if (!emergency.incidentId) {
+      setIncidents((prev) => [
+        { id: incId, name: '土砂災害（愛知県）', hazard: '土砂災害', area: '愛知県', status: 'active', startedAt: Date.now() },
+        ...prev,
+      ])
+    }
+    setEmergencyState({
+      mode: 'emergency',
+      source: 'auto',
+      hazard: '土砂災害',
+      level: 4,
+      title: '気象庁の発表（愛知県 豊田市ほか）',
+      message: alert.headline,
+      incidentId: incId,
+      updatedAt: Date.now(),
+    })
+    setEmgForm(null)
+  }
+
+  // 画面に出す気象庁の発表（強い順）
+  const shownOfficial = officialAlerts
+    .filter((a) => isShownOfficial(a))
+    .sort((a, b) => officialRank(b) - officialRank(a) || b.reportTime - a.reportTime)
 
   function incidentName(id) {
     return incidents.find((i) => i.id === id)?.name || ''
@@ -1066,6 +1134,14 @@ export default function App({ session }) {
         <div className="emg-band" ref={bandRef} role="status" aria-live="polite">
           <div className="emg-band-main">
             <span className="emg-tag">🚨 非常時</span>
+            {emergency.source === 'auto' && (
+              <span
+                className="emg-auto"
+                title="気象庁の発表をもとに自動で切り替わりました。平時に戻すのはデスクです。"
+              >
+                自動
+              </span>
+            )}
             {emergency.level && LEVELS[emergency.level] && (
               <span
                 className="emg-level"
@@ -1083,6 +1159,45 @@ export default function App({ session }) {
           <button className="emg-road" onClick={() => setRoadOpen(true)}>
             🛣️ 道路
           </button>
+        </div>
+      )}
+
+      {shownOfficial.length > 0 && (
+        <div className="official-strip" role="region" aria-label="気象庁の発表">
+          <button
+            className="official-head"
+            aria-expanded={officialOpen}
+            onClick={() => setOfficialOpen((o) => !o)}
+          >
+            <span className="official-title">🏛️ 気象庁の発表</span>
+            {(officialOpen ? shownOfficial : shownOfficial.slice(0, 1)).map((a) => (
+              <span key={a.key} className="official-item">
+                <span
+                  className="official-chip"
+                  style={{ background: officialColor(a).bg, color: officialColor(a).fg }}
+                >
+                  {officialLabel(a)}
+                </span>
+                <span className="official-where">{officialWhere(a)}</span>
+                <span className="official-time">
+                  {new Date(a.reportTime).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}
+                  発表
+                </span>
+              </span>
+            ))}
+            {!officialOpen && shownOfficial.length > 1 && (
+              <span className="official-more">ほか{shownOfficial.length - 1}件 ▼</span>
+            )}
+          </button>
+          {officialOpen && (
+            <p className="official-note">
+              {shownOfficial[0].headline}　出典：
+              <a href={JMA_WARNING_URL} target="_blank" rel="noopener noreferrer">
+                気象庁
+              </a>
+              （発表をそのまま載せています。最新の情報は気象庁の発表で確かめてください）
+            </p>
+          )}
         </div>
       )}
 
@@ -1510,6 +1625,11 @@ export default function App({ session }) {
               onChange={(e) => setEmgForm((f) => ({ ...f, message: e.target.value }))}
             />
           </div>
+          {isEmergency && emergency.source === 'auto' && (
+            <p className="form-note form-auto">
+              いまは気象庁の発表で、自動的に非常時になっています。ここで「更新する」を押すと、デスクの手動に切り替わり、帯は自動で書き換わらなくなります。
+            </p>
+          )}
           <p className="form-note">
             レベルは気象庁・自治体が発表したものをそのまま写してください。このボードから独自の警報や予報は出しません。非常時のあいだの投稿は、この事象に自動で紐づきます。
           </p>
@@ -1529,6 +1649,11 @@ export default function App({ session }) {
             <button className="emg-cancel" onClick={() => setEmgForm(null)}>
               閉じる
             </button>
+            {!db.isLive && !isEmergency && (
+              <button className="emg-cancel" onClick={simulateAuto}>
+                🧪 自動切り替えを試す
+              </button>
+            )}
             <button
               className="submit-button"
               onClick={() => applyEmergency({ on: true, ...emgForm })}

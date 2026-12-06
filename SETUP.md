@@ -25,6 +25,26 @@
 
 - `002_subtype_lifeline_review.sql`：危険の種類、ライフライン、事件の承認制、記者・デスクの役割
 - `003_emergency_incidents.sql`：非常時モード（デスク・管理者が切り替え）、事象の登録、非常時の投稿を事象に自動で紐づけ
+- `004_official_auto_mode.sql`：気象庁の発表の取り込みと、非常時モードへの自動切り替え（下の「1-2c」も必要）
+
+### 1-2c. 気象庁の発表を1分ごとに取り込む（自動切り替え）
+対象は愛知・岐阜・三重。入る条件は、レベル4以上の大雨・土砂災害・高潮・氾濫、震度5弱以上、津波警報以上、南海トラフ地震臨時情報（巨大地震警戒）。平時に戻すのはデスク。
+
+1. SQL Editor で `004_official_auto_mode.sql` を Run
+2. Supabase の **Edge Functions** →「Deploy a new function」→「Via Editor」
+   - 名前：`jma-watch`
+   - 中身：`supabase/functions/jma-watch/index.ts` を全部貼り付けて **Deploy**
+3. できた `jma-watch` の設定で **Verify JWT（Enforce JWT verification）をオフ** にする（代わりに合言葉で守る）
+4. SQL Editor で、関数のURLを登録する（`<project-ref>` は自分のプロジェクトのもの）
+   ```sql
+   update watch_config set function_url = 'https://<project-ref>.supabase.co/functions/v1/jma-watch';
+   ```
+5. 2〜3分待って、動いているか確かめる
+   ```sql
+   select last_run, last_count, last_error from watch_config;
+   select key, label, level, active, report_time from official_alerts order by report_time desc limit 10;
+   ```
+   止めたいとき：`update watch_config set enabled = false;`
 
 お試しデータを入れる場合は、そのあとに `supabase/seed.sql` を実行する（重複しない）。
 

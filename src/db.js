@@ -67,6 +67,7 @@ export function subscribe(onChange) {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, onChange)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'comments' }, onChange)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'app_state' }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'official_alerts' }, onChange)
     .subscribe()
   return () => supabase.removeChannel(ch)
 }
@@ -144,8 +145,27 @@ export async function fetchAppState() {
     title: data.title || '',
     message: data.message || '',
     incidentId: data.incident_id || null,
+    source: data.source || 'manual', // auto＝気象庁の発表で自動的に入った
     updatedAt: data.updated_at ? Date.parse(data.updated_at) : null,
   }
+}
+
+// 気象庁の発表（004 を流していなければ空）
+export async function fetchOfficialAlerts() {
+  const { data, error } = await supabase.from('official_alerts').select('*')
+  if (error) return []
+  return (data || []).map((r) => ({
+    key: r.key,
+    category: r.category,
+    hazard: r.hazard,
+    prefName: r.pref_name || '',
+    level: r.level || 0,
+    label: r.label || '',
+    areas: r.areas || [],
+    headline: r.headline || '',
+    active: r.active,
+    reportTime: Date.parse(r.report_time),
+  }))
 }
 
 // 事象の一覧（新しい順）

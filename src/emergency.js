@@ -94,6 +94,7 @@ export const ROAD_LINKS = [
 
 export const NORMAL_STATE = {
   mode: 'normal',
+  source: 'manual',
   hazard: '',
   level: null,
   title: '',
@@ -101,3 +102,38 @@ export const NORMAL_STATE = {
   incidentId: null,
   updatedAt: null,
 }
+
+// ───────── 気象庁の発表（公式の欄） ─────────
+// 画面に出すのは、レベル3以上・震度4以上（6時間以内）・津波注意報以上・南海トラフ臨時情報
+const SIX_HOURS = 6 * 60 * 60 * 1000
+
+export function isShownOfficial(a, now = Date.now()) {
+  if (!a.active) return false
+  if (a.category === 'weather' || a.category === 'river') return a.level >= 3
+  if (a.category === 'quake') return a.level >= 4 && now - a.reportTime < SIX_HOURS
+  return a.level >= 3 // 津波・南海トラフ
+}
+
+// 並べる順の強さ（地震・津波・南海トラフは同じ物差しに直す）
+export function officialRank(a) {
+  if (a.category === 'quake') return a.level >= 7 ? 5 : a.level >= 5 ? 4 : 3
+  return a.level
+}
+
+// 「レベル4大雨危険警報」→「レベル4 大雨危険警報」
+export function officialLabel(a) {
+  return a.label.replace(/^(レベル\d)/, '$1 ')
+}
+
+// 発表の色。警戒レベルは気象庁の色、地震・津波は濃い赤
+export function officialColor(a) {
+  if ((a.category === 'weather' || a.category === 'river') && LEVELS[a.level]) return LEVELS[a.level]
+  return { bg: '#9E2A35', fg: '#FFFFFF' }
+}
+
+export function officialWhere(a) {
+  const area = a.areas.length > 1 ? `${a.areas[0]}ほか` : a.areas[0] || ''
+  return [a.prefName, area].filter(Boolean).join(' ')
+}
+
+export const JMA_WARNING_URL = 'https://www.jma.go.jp/bosai/warning/'
