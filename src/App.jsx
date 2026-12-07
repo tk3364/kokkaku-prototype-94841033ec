@@ -143,6 +143,84 @@ const DEMO_OFFICIAL = [
   },
 ]
 
+// お試し：最大警戒の見本（URL に ?demo=max を付けると、この状態で開く）
+const IS_MAX_DEMO =
+  !db.isLive && new URLSearchParams(window.location.search).get('demo') === 'max'
+
+function maxDemo() {
+  const now = Date.now()
+  const incId = 'i-maxdemo'
+  const officials = [
+    {
+      key: 'weather:230000:大雨',
+      category: 'weather',
+      hazard: '大雨',
+      prefName: '愛知県',
+      level: 5,
+      label: 'レベル5大雨特別警報',
+      areas: ['名古屋市', '豊田市', '岡崎市'],
+      headline: '数十年に一度の大雨です。命を守るために最善を尽くしてください。',
+      active: true,
+      reportTime: now - 12 * 60 * 1000,
+    },
+    {
+      key: 'evac:230000:名古屋市',
+      category: 'evac',
+      hazard: '避難',
+      prefName: '愛知県',
+      level: 5,
+      label: 'レベル5緊急安全確保',
+      areas: ['北区', '西区', '中村区'],
+      headline: '',
+      active: true,
+      reportTime: now - 8 * 60 * 1000,
+      url: '',
+      sourceName: '名古屋市',
+    },
+    {
+      key: 'river:shonai',
+      category: 'river',
+      hazard: '洪水',
+      prefName: '愛知県',
+      level: 4,
+      label: 'レベル4氾濫危険警報',
+      areas: ['庄内川'],
+      headline: '庄内川で氾濫のおそれがあります。',
+      active: true,
+      reportTime: now - 20 * 60 * 1000,
+    },
+    {
+      key: 'weather:230000:土砂災害',
+      category: 'weather',
+      hazard: '土砂災害',
+      prefName: '愛知県',
+      level: 4,
+      label: 'レベル4土砂災害危険警報',
+      areas: ['豊田市', '瀬戸市'],
+      headline: '土砂災害に厳重に警戒してください。',
+      active: true,
+      reportTime: now - 35 * 60 * 1000,
+    },
+  ]
+  return {
+    officials,
+    incidents: [
+      { id: incId, name: '大雨（愛知県）', hazard: '大雨', area: '愛知県', status: 'active', startedAt: now - 40 * 60 * 1000 },
+    ],
+    emergency: {
+      mode: 'emergency',
+      source: 'auto',
+      hazard: '大雨',
+      level: 5,
+      title: '気象庁の発表（愛知県 名古屋市ほか）',
+      message: officials[0].headline,
+      incidentId: incId,
+      updatedAt: now - 12 * 60 * 1000,
+    },
+  }
+}
+const MAX_DEMO = IS_MAX_DEMO ? maxDemo() : null
+
 // 非常時だけ出す並び（危険地帯→ライフライン→そのほかは使える順）
 const EMERGENCY_SORT = { value: 'emergency', label: '非常時の順（危険→ライフライン→使える順）' }
 
@@ -231,11 +309,13 @@ export default function App({ session }) {
   const isStaff = ['reporter', 'desk', 'admin'].includes(role)
   const isDesk = ['desk', 'admin'].includes(role) // 非常時モードを切り替えられる
   // 非常時モード（デスクが手で切り替える）と、事象の一覧
-  const [emergency, setEmergencyState] = useState(NORMAL_STATE)
+  const [emergency, setEmergencyState] = useState(MAX_DEMO ? MAX_DEMO.emergency : NORMAL_STATE)
   const isEmergency = emergency.mode === 'emergency'
-  const [incidents, setIncidents] = useState([])
+  const [incidents, setIncidents] = useState(MAX_DEMO ? MAX_DEMO.incidents : [])
   // 気象庁の発表（本番は気象庁のデータを1分ごとに取り込んだもの。お試しは見本）
-  const [officialAlerts, setOfficialAlerts] = useState(db.isLive ? [] : DEMO_OFFICIAL)
+  const [officialAlerts, setOfficialAlerts] = useState(
+    db.isLive ? [] : MAX_DEMO ? MAX_DEMO.officials : DEMO_OFFICIAL,
+  )
   const [officialOpen, setOfficialOpen] = useState(false)
   const [filterIncident, setFilterIncident] = useState(null)
   const [emgForm, setEmgForm] = useState(null) // デスク用の切り替えパネル
@@ -475,6 +555,17 @@ export default function App({ session }) {
       return
     }
     setOfficialAlerts((prev) => prev.map((a) => (a.key === key ? { ...a, active: false } : a)))
+  }
+
+  // お試しモードだけ：最大警戒（レベル5）の見本に切り替える
+  function showMaxDemo() {
+    const d = maxDemo()
+    setOfficialAlerts(d.officials)
+    setIncidents(d.incidents)
+    setEmergencyState(d.emergency)
+    setSortMode('emergency')
+    setLayers((ls) => (ls.includes('flood') ? ls : [...ls, 'flood']))
+    setEmgForm(null)
   }
 
   // お試しモードだけ：気象庁がレベル4を出したときの自動切り替えを再現する
@@ -1734,6 +1825,11 @@ export default function App({ session }) {
             <button className="emg-cancel" onClick={openEvacPanel}>
               🏛️ 避難情報を載せる
             </button>
+            {!db.isLive && (
+              <button className="emg-cancel" onClick={showMaxDemo}>
+                🧪 最大警戒を見る
+              </button>
+            )}
             {!db.isLive && !isEmergency && (
               <button className="emg-cancel" onClick={simulateAuto}>
                 🧪 自動切り替えを試す
