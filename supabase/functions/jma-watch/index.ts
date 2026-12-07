@@ -334,7 +334,8 @@ async function rest(env: Env, path: string, init: RequestInit = {}) {
     ...init,
     headers: {
       apikey: env.key,
-      Authorization: `Bearer ${env.key}`,
+      // 新しい鍵（sb_secret_…）は apikey だけで送る。古い鍵（JWT）は Authorization にも入れる
+      ...(env.key.startsWith('sb_') ? {} : { Authorization: `Bearer ${env.key}` }),
       'Content-Type': 'application/json',
       ...(init.headers || {}),
     },
@@ -400,12 +401,24 @@ export async function run(env: Env, secret: string | null) {
   return { status: 200, body: JSON.stringify({ feeds, read: todo.length, alerts: alerts.length, evaluated, errors }) }
 }
 
+// 管理者用の鍵。新しい鍵（SUPABASE_SECRET_KEYS の default）を優先し、なければ古い service_role の鍵を使う
+function adminKey(get: (k: string) => string | undefined): string {
+  try {
+    const keys = JSON.parse(get('SUPABASE_SECRET_KEYS') || '{}')
+    if (keys.default) return keys.default
+  } catch {
+    // 読めなければ古い鍵へ
+  }
+  return get('SUPABASE_SERVICE_ROLE_KEY') || ''
+}
+
 // Supabase の Edge Functions（Deno）で動かすときの入口
+// 画面に最初から入っているお手本（withSupabase を使うもの）は、全部消してからこのファイルを貼る
 const D = (globalThis as any).Deno
 if (D?.serve) {
   D.serve(async (req: Request) => {
     try {
-      const env = { url: D.env.get('SUPABASE_URL'), key: D.env.get('SUPABASE_SERVICE_ROLE_KEY') }
+      const env = { url: D.env.get('SUPABASE_URL'), key: adminKey((k) => D.env.get(k)) }
       const r = await run(env, req.headers.get('x-watch-secret'))
       return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/json' } })
     } catch (err) {
