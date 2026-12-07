@@ -1288,6 +1288,9 @@ export default function App({ session }) {
 
       {isEmergency && (
         <div className="emg-band" ref={bandRef} role="status" aria-live="polite">
+          {!db.isLive && (
+            <p className="demo-mark">🧪 見本の画面です。実際の発表・避難情報ではありません</p>
+          )}
           <div className="emg-band-main">
             <span className="emg-tag">🚨 非常時</span>
             {emergency.source === 'auto' && (
@@ -1325,7 +1328,9 @@ export default function App({ session }) {
             aria-expanded={officialOpen}
             onClick={() => setOfficialOpen((o) => !o)}
           >
-            <span className="official-title">🏛️ 公式の発表</span>
+            <span className="official-title">
+              🏛️ 公式の発表{!db.isLive && <span className="demo-mark-inline">（見本）</span>}
+            </span>
             {(officialOpen ? shownOfficial : shownOfficial.slice(0, 1)).map((a) => (
               <span key={a.key} className="official-item">
                 <span
