@@ -40,6 +40,9 @@ import {
   officialLabel,
   officialColor,
   officialWhere,
+  officialSource,
+  EVAC_PREFS,
+  EVAC_LEVELS,
   JMA_WARNING_URL,
 } from './emergency.js'
 
@@ -236,6 +239,7 @@ export default function App({ session }) {
   const [officialOpen, setOfficialOpen] = useState(false)
   const [filterIncident, setFilterIncident] = useState(null)
   const [emgForm, setEmgForm] = useState(null) // デスク用の切り替えパネル
+  const [evacForm, setEvacForm] = useState(null) // デスクが市町村の避難情報を載せるパネル
   // 想定区域の地図（重ねる地図）と道路の案内
   const [layers, setLayers] = useState([])
   const [layerOpen, setLayerOpen] = useState(false)
@@ -403,6 +407,7 @@ export default function App({ session }) {
 
   function openEmgPanel() {
     setForm(null)
+    setEvacForm(null)
     setEmgForm({
       hazard: emergency.hazard || '大雨',
       level: emergency.level ? String(emergency.level) : '',
@@ -410,6 +415,66 @@ export default function App({ session }) {
       message: emergency.message,
       confirmOff: false,
     })
+  }
+
+  // ───────── 市町村の避難情報（デスクが手で載せる） ─────────
+  function openEvacPanel() {
+    setEmgForm(null)
+    setForm(null)
+    setEvacForm({ pref: '愛知県', city: '', level: '4', areas: '', url: '', error: '' })
+  }
+
+  const activeEvac = officialAlerts
+    .filter((a) => a.category === 'evac' && a.active)
+    .sort((a, b) => b.level - a.level || b.reportTime - a.reportTime)
+
+  async function submitEvac() {
+    const f = evacForm
+    if (!f.city.trim()) {
+      setEvacForm((x) => ({ ...x, error: '市町村を入れてください' }))
+      return
+    }
+    if (db.isLive) {
+      try {
+        await db.addEvacuation(f)
+        await reload()
+        setEvacForm((x) => ({ ...x, city: '', areas: '', url: '', error: '' }))
+      } catch (err) {
+        setEvacForm((x) => ({ ...x, error: db.errorMessage(err) }))
+      }
+      return
+    }
+    const level = Number(f.level)
+    const city = f.city.trim()
+    const alert = {
+      key: `evac:${f.pref}:${city}`,
+      category: 'evac',
+      hazard: '避難',
+      prefName: f.pref,
+      level,
+      label: `レベル${level}${EVAC_LEVELS[level]}`,
+      areas: f.areas.split(/[、,，\s]+/).filter(Boolean),
+      headline: '',
+      active: true,
+      reportTime: Date.now(),
+      url: f.url.trim(),
+      sourceName: city,
+    }
+    setOfficialAlerts((prev) => [alert, ...prev.filter((a) => a.key !== alert.key)])
+    setEvacForm((x) => ({ ...x, city: '', areas: '', url: '', error: '' }))
+  }
+
+  async function clearEvac(key) {
+    if (db.isLive) {
+      try {
+        await db.clearEvacuation(key)
+        await reload()
+      } catch (err) {
+        setEvacForm((x) => ({ ...x, error: db.errorMessage(err) }))
+      }
+      return
+    }
+    setOfficialAlerts((prev) => prev.map((a) => (a.key === key ? { ...a, active: false } : a)))
   }
 
   // お試しモードだけ：気象庁がレベル4を出したときの自動切り替えを再現する
@@ -1163,13 +1228,13 @@ export default function App({ session }) {
       )}
 
       {shownOfficial.length > 0 && (
-        <div className="official-strip" role="region" aria-label="気象庁の発表">
+        <div className="official-strip" role="region" aria-label="公式の発表">
           <button
             className="official-head"
             aria-expanded={officialOpen}
             onClick={() => setOfficialOpen((o) => !o)}
           >
-            <span className="official-title">🏛️ 気象庁の発表</span>
+            <span className="official-title">🏛️ 公式の発表</span>
             {(officialOpen ? shownOfficial : shownOfficial.slice(0, 1)).map((a) => (
               <span key={a.key} className="official-item">
                 <span
@@ -1191,11 +1256,28 @@ export default function App({ session }) {
           </button>
           {officialOpen && (
             <p className="official-note">
-              {shownOfficial[0].headline}　出典：
-              <a href={JMA_WARNING_URL} target="_blank" rel="noopener noreferrer">
-                気象庁
-              </a>
-              （発表をそのまま載せています。最新の情報は気象庁の発表で確かめてください）
+              {shownOfficial[0].headline && <>{shownOfficial[0].headline}　</>}
+              出典：
+              {[...new Set(shownOfficial.map(officialSource))].map((name, i) => {
+                const evac = shownOfficial.find((a) => a.category === 'evac' && a.sourceName === name)
+                const href = name === '気象庁' ? JMA_WARNING_URL : evac?.url
+                return (
+                  <span key={name}>
+                    {i > 0 && '・'}
+                    {href ? (
+                      <a href={href} target="_blank" rel="noopener noreferrer">
+                        {name}
+                      </a>
+                    ) : (
+                      name
+                    )}
+                  </span>
+                )
+              })}
+              （発表をそのまま載せています。
+              {shownOfficial.some((a) => a.category === 'evac') &&
+                '避難情報は、デスクが市町村の発表を確かめて載せたものです。'}
+              最新の情報は発表元で確かめてください）
             </p>
           )}
         </div>
@@ -1649,6 +1731,9 @@ export default function App({ session }) {
             <button className="emg-cancel" onClick={() => setEmgForm(null)}>
               閉じる
             </button>
+            <button className="emg-cancel" onClick={openEvacPanel}>
+              🏛️ 避難情報を載せる
+            </button>
             {!db.isLive && !isEmergency && (
               <button className="emg-cancel" onClick={simulateAuto}>
                 🧪 自動切り替えを試す
@@ -1659,6 +1744,99 @@ export default function App({ session }) {
               onClick={() => applyEmergency({ on: true, ...emgForm })}
             >
               {isEmergency ? '更新する' : '非常時にする'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {evacForm && (
+        <div className="form-panel emg-panel" role="dialog" aria-label="市町村の避難情報を載せる">
+          <p className="panel-title">🏛️ 市町村の避難情報を載せる</p>
+          <div className="form-row">
+            <label htmlFor="evac-pref">県</label>
+            <select
+              id="evac-pref"
+              value={evacForm.pref}
+              onChange={(e) => setEvacForm((f) => ({ ...f, pref: e.target.value }))}
+            >
+              {EVAC_PREFS.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-row">
+            <label htmlFor="evac-city">市町村</label>
+            <input
+              id="evac-city"
+              value={evacForm.city}
+              maxLength={40}
+              placeholder="例：豊田市"
+              onChange={(e) => setEvacForm((f) => ({ ...f, city: e.target.value }))}
+            />
+          </div>
+          <div className="form-row">
+            <label htmlFor="evac-level">段階</label>
+            <select
+              id="evac-level"
+              value={evacForm.level}
+              onChange={(e) => setEvacForm((f) => ({ ...f, level: e.target.value }))}
+            >
+              {Object.entries(EVAC_LEVELS).map(([lv, name]) => (
+                <option key={lv} value={lv}>
+                  レベル{lv} {name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-row">
+            <label htmlFor="evac-areas">対象の地区</label>
+            <input
+              id="evac-areas"
+              value={evacForm.areas}
+              placeholder="例：足助地区、旭地区（空なら市町村全体）"
+              onChange={(e) => setEvacForm((f) => ({ ...f, areas: e.target.value }))}
+            />
+          </div>
+          <div className="form-row">
+            <label htmlFor="evac-url">発表のページ</label>
+            <input
+              id="evac-url"
+              type="url"
+              value={evacForm.url}
+              placeholder="確かめた市町村のページのURL（なくてもよい）"
+              onChange={(e) => setEvacForm((f) => ({ ...f, url: e.target.value }))}
+            />
+          </div>
+          <p className="form-note">
+            市町村の発表（ホームページ・防災メール・Lアラートなど）を確かめてから載せてください。同じ市町村は上書きされます。載せても非常時モードには自動で入りません。
+          </p>
+          {evacForm.error && <p className="form-note evac-error">{evacForm.error}</p>}
+          {activeEvac.length > 0 && (
+            <ul className="evac-list" aria-label="載せている避難情報">
+              {activeEvac.map((a) => (
+                <li key={a.key}>
+                  <span
+                    className="official-chip"
+                    style={{ background: officialColor(a).bg, color: officialColor(a).fg }}
+                  >
+                    {officialLabel(a)}
+                  </span>
+                  <span className="evac-where">{officialWhere(a)}</span>
+                  <button className="emg-cancel evac-clear" onClick={() => clearEvac(a.key)}>
+                    解除された
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="form-actions emg-actions">
+            <button className="emg-cancel" onClick={() => setEvacForm(null)}>
+              閉じる
+            </button>
+            <button className="submit-button" onClick={submitEvac}>
+              載せる
             </button>
           </div>
         </div>

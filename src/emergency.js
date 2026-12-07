@@ -103,8 +103,8 @@ export const NORMAL_STATE = {
   updatedAt: null,
 }
 
-// ───────── 気象庁の発表（公式の欄） ─────────
-// 画面に出すのは、レベル3以上・震度4以上（6時間以内）・津波注意報以上・南海トラフ臨時情報
+// ───────── 公式の発表の欄（気象庁＋市町村の避難情報） ─────────
+// 画面に出すのは、レベル3以上・震度4以上（6時間以内）・津波注意報以上・南海トラフ臨時情報・避難情報
 const SIX_HOURS = 6 * 60 * 60 * 1000
 
 export function isShownOfficial(a, now = Date.now()) {
@@ -127,13 +127,23 @@ export function officialLabel(a) {
 
 // 発表の色。警戒レベルは気象庁の色、地震・津波は濃い赤
 export function officialColor(a) {
-  if ((a.category === 'weather' || a.category === 'river') && LEVELS[a.level]) return LEVELS[a.level]
+  if (['weather', 'river', 'evac'].includes(a.category) && LEVELS[a.level]) return LEVELS[a.level]
   return { bg: '#9E2A35', fg: '#FFFFFF' }
 }
 
 export function officialWhere(a) {
   const area = a.areas.length > 1 ? `${a.areas[0]}ほか` : a.areas[0] || ''
-  return [a.prefName, area].filter(Boolean).join(' ')
+  // 避難情報は「市町村 地区」、気象庁は「県 市町村」
+  return [a.category === 'evac' ? a.sourceName : a.prefName, area].filter(Boolean).join(' ')
 }
+
+// 発表した機関
+export function officialSource(a) {
+  return a.category === 'evac' ? a.sourceName : '気象庁'
+}
+
+// 市町村の避難情報（警戒レベルと同じ数字・色）。デスクが市町村の発表を確かめて手で載せる
+export const EVAC_PREFS = ['愛知県', '岐阜県', '三重県']
+export const EVAC_LEVELS = { 3: '高齢者等避難', 4: '避難指示', 5: '緊急安全確保' }
 
 export const JMA_WARNING_URL = 'https://www.jma.go.jp/bosai/warning/'

@@ -165,7 +165,28 @@ export async function fetchOfficialAlerts() {
     headline: r.headline || '',
     active: r.active,
     reportTime: Date.parse(r.report_time),
+    url: r.url || '',
+    sourceName: r.source_name || '',
   }))
+}
+
+// デスクが市町村の避難情報を載せる（同じ市町村は上書き）
+export async function addEvacuation({ pref, city, level, areas, url }) {
+  const { data, error } = await supabase.rpc('add_evacuation', {
+    p_pref: pref,
+    p_city: city,
+    p_level: Number(level),
+    p_areas: areas || '',
+    p_url: url || '',
+  })
+  if (error) throw error
+  return data
+}
+
+// 解除された避難情報を欄から外す
+export async function clearEvacuation(key) {
+  const { error } = await supabase.rpc('clear_evacuation', { p_key: key })
+  if (error) throw error
 }
 
 // 事象の一覧（新しい順）
@@ -206,7 +227,8 @@ export function errorMessage(err) {
   if (m.includes('not_a_member')) return 'このアカウントは招待されていません'
   if (m.includes('empty_text')) return '内容が空です'
   if (m.includes('bad_subtype')) return '種類を選んでください'
-  if (m.includes('not_desk')) return '非常時モードの切り替えはデスク・管理者だけができます'
+  if (m.includes('bad_evac')) return '県・市町村・段階を入れてください'
+  if (m.includes('not_desk')) return 'この操作はデスク・管理者だけができます'
   if (m.includes('not_staff')) return 'この操作は記者・デスクだけができます'
   return '通信に失敗しました。もう一度お試しください'
 }

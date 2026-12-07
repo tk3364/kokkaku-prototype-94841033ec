@@ -3825,3 +3825,43 @@ html {
     background: #24282b;
   }
 }
+
+/* 市町村の避難情報（デスクが手で載せる） */
+.evac-list {
+  list-style: none;
+  margin: 4px 0 10px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.evac-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.evac-where {
+  font-size: 14px;
+  font-weight: 700;
+  flex: 1;
+}
+
+.evac-list .evac-clear {
+  min-height: 36px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.form-note.evac-error {
+  color: #9e2a35;
+  font-weight: 700;
+}
+
+@media (prefers-color-scheme: dark) {
+  .form-note.evac-error {
+    color: #f4a3a9;
+  }
+}
