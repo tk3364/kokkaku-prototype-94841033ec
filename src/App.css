@@ -3892,3 +3892,251 @@ html {
     color: #e9c46a;
   }
 }
+
+/* ==========================================================
+   投稿フォーム：必須・任意のしるしと、足りないところの知らせ
+   ========================================================== */
+.form-legend {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.form-panel .form-row label {
+  width: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  line-height: 1.25;
+}
+
+.req,
+.opt {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 3px 5px;
+  white-space: nowrap;
+}
+
+.req {
+  color: #fff;
+  background: #9e2a35;
+}
+
+.form-legend .req {
+  margin-right: 2px;
+}
+
+.opt {
+  color: #2b2f36;
+  background: #dce8f0;
+}
+
+/* 足りない欄：赤い線で囲む（色だけに頼らず「あと：…」の文でも知らせる） */
+.form-row.form-missing {
+  outline: 3px solid #9e2a35;
+  outline-offset: 3px;
+}
+
+.form-todo {
+  margin: 4px 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #2b2f36;
+}
+
+.form-todo-alert {
+  color: #9e2a35;
+}
+
+/* 足りないうちは押せるが、薄く見せる */
+.submit-button.submit-waiting {
+  opacity: 0.55;
+}
+
+.pos-field {
+  flex-wrap: wrap;
+}
+
+/* 「地図で選ぶ」は地図と一覧が並ばない狭い画面だけ */
+.pick-on-map {
+  display: none;
+}
+
+/* 地図で場所を選んでいるあいだの細い帯 */
+.form-panel.form-picking {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.picking-text {
+  flex: 1;
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+
+.form-picking .emg-cancel {
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+@media (prefers-color-scheme: dark) {
+  .form-todo {
+    color: #f1faee;
+  }
+  .form-todo-alert {
+    color: #f4a3a9;
+  }
+  .form-row.form-missing {
+    outline-color: #f4a3a9;
+  }
+  .opt {
+    color: #f1faee;
+    background: #24282b;
+  }
+}
+
+/* ==========================================================
+   狭い画面：非常時の帯と公式の発表を1行にたたむ（地図を広く）
+   ▼で開くと、お知らせまで全部読める
+   ========================================================== */
+.emg-more,
+.demo-chip {
+  display: none;
+}
+
+@media (max-width: 800px) {
+  .pick-on-map {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .emg-band.emg-band-compact {
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 4px 8px 4px 0;
+    border-top-width: 4px;
+  }
+  .emg-band-compact .demo-mark {
+    display: none;
+  }
+  .emg-band-compact .demo-chip {
+    display: inline-block;
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 2px 5px;
+    color: #2b2f36;
+    background: #e9c46a;
+  }
+  .emg-band-compact .emg-band-main {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    gap: 6px;
+    padding-left: 8px;
+  }
+  .emg-band-compact .emg-tag {
+    flex-shrink: 0;
+    font-size: 13px;
+  }
+  .emg-band-compact .emg-auto,
+  .emg-band-compact .emg-msg {
+    display: none;
+  }
+  .emg-band-compact .emg-level {
+    flex-shrink: 0;
+    font-size: 13px;
+    padding: 2px 6px;
+    white-space: nowrap;
+  }
+  .emg-band-compact .emg-title {
+    min-width: 0;
+    font-size: 13.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .emg-more {
+    display: block;
+    flex: 0 0 auto;
+    min-width: 44px;
+    min-height: 40px;
+    border: 0;
+    cursor: pointer;
+    font-size: 14px;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.16);
+  }
+  .emg-band-compact .emg-road {
+    min-height: 40px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+
+  /* 公式の発表：閉じているあいだは1行（いちばん強い1件＋件数） */
+  .official-head[aria-expanded='false'] {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    min-height: 40px;
+    padding: 4px 12px;
+  }
+  .official-head[aria-expanded='false'] .official-item {
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .official-head[aria-expanded='false'] .official-where {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .official-head[aria-expanded='false'] .official-time {
+    display: none;
+  }
+}
+
+@media (max-width: 800px) {
+  /* たたんだ帯では「非常時」「公式の発表」の文字を省き、レベルの名前を全部見せる */
+  .emg-band-compact .emg-tag-text,
+  .official-head[aria-expanded='false'] .official-title-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .official-head[aria-expanded='false'] .official-title {
+    flex-shrink: 0;
+  }
+  .official-head[aria-expanded='false'] .official-more {
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 420px) {
+  /* スマホでは見出しは▼で開いてから読む（1文字だけ見えるのを避ける） */
+  .emg-band-compact .emg-title {
+    display: none;
+  }
+}
+
+@media (max-width: 800px) {
+  /* 投稿フォームは右下の「✕ やめる」の上で止める（下の「投稿する」が隠れていたため）。
+     入りきらないときはフォームの中をスクロールする */
+  .form-panel:not(.emg-panel):not(.road-panel) {
+    bottom: 84px;
+    max-height: calc(100% - 150px);
+    overflow-y: auto;
+  }
+  .form-panel.form-picking {
+    max-height: none;
+  }
+}

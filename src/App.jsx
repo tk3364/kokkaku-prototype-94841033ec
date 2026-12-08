@@ -317,6 +317,7 @@ export default function App({ session }) {
     db.isLive ? [] : MAX_DEMO ? MAX_DEMO.officials : DEMO_OFFICIAL,
   )
   const [officialOpen, setOfficialOpen] = useState(false)
+  const [bandOpen, setBandOpen] = useState(false) // 狭い画面では帯を1行にたたむ（地図を広く見せる）
   const [filterIncident, setFilterIncident] = useState(null)
   const [emgForm, setEmgForm] = useState(null) // デスク用の切り替えパネル
   const [evacForm, setEvacForm] = useState(null) // デスクが市町村の避難情報を載せるパネル
@@ -972,9 +973,51 @@ export default function App({ session }) {
     })
   }
 
+  // 投稿に足りないもの（入れる順）
+  function missingFields(f) {
+    if (!f) return []
+    const m = []
+    if (SUBTYPES[f.type] && !f.subtype) m.push('subtype')
+    if (!f.name.trim()) m.push('name')
+    if (!f.text.trim()) m.push('text')
+    if (!f.pos) m.push('pos')
+    return m
+  }
+  const FIELD_LABEL = { subtype: '種類', name: '名前', text: '内容', pos: '位置' }
+  const formMissing = missingFields(form)
+  const showMissing = (k) => form?.tried && formMissing.includes(k)
+
+  // 書きかけかどうか（離れるときに確かめる）
+  const formDirty = Boolean(
+    form && (form.brand.trim() || form.name.trim() || form.area.trim() || form.text.trim() || form.pos),
+  )
+
+  // 書きかけのまま再読み込み・ページを閉じようとしたら、ブラウザの確認を出す
+  useEffect(() => {
+    if (!formDirty) return
+    const warn = (e) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [formDirty])
+
+  // 狭い画面で「地図で選ぶ」：フォームを細い帯にして地図を見せる
+  function startPickOnMap() {
+    setPane('map')
+    setForm((f) => ({ ...f, picking: true }))
+  }
+
   function submitForm() {
-    if (!form || !form.name.trim() || !form.text.trim() || !form.pos) return
-    if (SUBTYPES[form.type] && !form.subtype) return
+    if (!form) return
+    if (formMissing.length) {
+      // 押せないボタンにせず、足りないところを赤く示して、最初の欄へ移る
+      setForm((f) => ({ ...f, tried: true }))
+      const first = formMissing[0]
+      if (first === 'name' || first === 'text') document.getElementById(`form-${first}`)?.focus()
+      return
+    }
     const needsReview = REVIEWED_SUBTYPES.includes(form.subtype) && form.type === DANGER
     const p = {
       id: `u${Date.now()}`,
@@ -1287,12 +1330,20 @@ export default function App({ session }) {
       </header>
 
       {isEmergency && (
-        <div className="emg-band" ref={bandRef} role="status" aria-live="polite">
+        <div
+          className={`emg-band${bandOpen ? '' : ' emg-band-compact'}`}
+          ref={bandRef}
+          role="status"
+          aria-live="polite"
+        >
           {!db.isLive && (
             <p className="demo-mark">🧪 見本の画面です。実際の発表・避難情報ではありません</p>
           )}
           <div className="emg-band-main">
-            <span className="emg-tag">🚨 非常時</span>
+            {!db.isLive && <span className="demo-chip">🧪見本</span>}
+            <span className="emg-tag">
+              🚨<span className="emg-tag-text"> 非常時</span>
+            </span>
             {emergency.source === 'auto' && (
               <span
                 className="emg-auto"
@@ -1315,6 +1366,14 @@ export default function App({ session }) {
             <strong className="emg-title">{emergency.title || emergency.hazard}</strong>
             {emergency.message && <span className="emg-msg">{emergency.message}</span>}
           </div>
+          <button
+            className="emg-more"
+            aria-expanded={bandOpen}
+            aria-label={bandOpen ? '帯をたたむ' : '帯をひらいて、お知らせを読む'}
+            onClick={() => setBandOpen((o) => !o)}
+          >
+            {bandOpen ? '▲' : '▼'}
+          </button>
           <button className="emg-road" onClick={() => setRoadOpen(true)}>
             🛣️ 道路
           </button>
@@ -1329,7 +1388,8 @@ export default function App({ session }) {
             onClick={() => setOfficialOpen((o) => !o)}
           >
             <span className="official-title">
-              🏛️ 公式の発表{!db.isLive && <span className="demo-mark-inline">（見本）</span>}
+              🏛️<span className="official-title-text"> 公式の発表</span>
+              {!db.isLive && <span className="demo-mark-inline">（見本）</span>}
             </span>
             {(officialOpen ? shownOfficial : shownOfficial.slice(0, 1)).map((a) => (
               <span key={a.key} className="official-item">
@@ -1602,13 +1662,25 @@ export default function App({ session }) {
               </Marker>
             )}
             <FlyToSelected post={selected} />
-            <MapClickPicker enabled={!!form} onPick={(pos) => setForm((f) => ({ ...f, pos }))} />
+            <MapClickPicker enabled={!!form} onPick={(pos) => setForm((f) => ({ ...f, pos, picking: false }))} />
           </MapContainer>
         </section>
       </main>
 
-      {form && (
+      {form && form.picking && (
+        <div className="form-panel form-picking" role="dialog" aria-label="投稿の位置を選ぶ">
+          <p className="picking-text">📍 地図をタップして、場所を選んでください</p>
+          <button type="button" className="emg-cancel" onClick={() => setForm((f) => ({ ...f, picking: false }))}>
+            フォームに戻る
+          </button>
+        </div>
+      )}
+
+      {form && !form.picking && (
         <div className="form-panel">
+          <p className="form-legend">
+            <span className="req">必須</span> の欄を入れると投稿できます
+          </p>
           <div className="form-row">
             <label htmlFor="form-type">ジャンル</label>
             <select
@@ -1629,8 +1701,10 @@ export default function App({ session }) {
             </select>
           </div>
           {SUBTYPES[form.type] && (
-            <div className="form-row">
-              <label>種類</label>
+            <div className={`form-row${showMissing('subtype') ? ' form-missing' : ''}`}>
+              <label>
+                種類<span className="req">必須</span>
+              </label>
               <div className="status-select" role="group" aria-label="種類">
                 {SUBTYPES[form.type].map((st) => (
                   <button
@@ -1651,7 +1725,9 @@ export default function App({ session }) {
             </p>
           )}
           <div className="form-row">
-            <label htmlFor="form-brand">ブランド</label>
+            <label htmlFor="form-brand">
+              ブランド<span className="opt">任意</span>
+            </label>
             <input
               id="form-brand"
               value={form.brand}
@@ -1659,17 +1735,21 @@ export default function App({ session }) {
               onChange={(e) => setForm((f) => ({ ...f, brand: e.target.value }))}
             />
           </div>
-          <div className="form-row">
-            <label htmlFor="form-name">店舗名</label>
+          <div className={`form-row${showMissing('name') ? ' form-missing' : ''}`}>
+            <label htmlFor="form-name">
+              名前<span className="req">必須</span>
+            </label>
             <input
               id="form-name"
               value={form.name}
-              placeholder="例：水道町店"
+              placeholder="例：水道町店、〇〇公園 北口"
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
             />
           </div>
           <div className="form-row">
-            <label htmlFor="form-area">所在地</label>
+            <label htmlFor="form-area">
+              所在地<span className="opt">任意</span>
+            </label>
             <input
               id="form-area"
               value={form.area}
@@ -1677,8 +1757,10 @@ export default function App({ session }) {
               onChange={(e) => setForm((f) => ({ ...f, area: e.target.value }))}
             />
           </div>
-          <div className="form-row">
-            <label htmlFor="form-text">内容</label>
+          <div className={`form-row${showMissing('text') ? ' form-missing' : ''}`}>
+            <label htmlFor="form-text">
+              内容<span className="req">必須</span>
+            </label>
             <input
               id="form-text"
               value={form.text}
@@ -1701,8 +1783,10 @@ export default function App({ session }) {
               ))}
             </div>
           </div>
-          <div className="form-row">
-            <label>位置</label>
+          <div className={`form-row${showMissing('pos') ? ' form-missing' : ''}`}>
+            <label>
+              位置<span className="req">必須</span>
+            </label>
             <div className="pos-field">
               <button
                 type="button"
@@ -1715,11 +1799,14 @@ export default function App({ session }) {
               >
                 {geoState === 'loading' ? '📍 取得中…' : '📍 現在地を使う'}
               </button>
+              <button type="button" className="use-mypos pick-on-map" onClick={startPickOnMap}>
+                🗺️ 地図で選ぶ
+              </button>
               {form.pos ? (
-                <span className="pos-ok">指定済み（地図クリックで変更できます）</span>
+                <span className="pos-ok">✓ 場所を指定しました（地図をタップすると変えられます）</span>
               ) : (
                 <span className="pos-none">
-                  {geoError || '地図をクリックするか、現在地を使ってください'}
+                  {geoError || '「現在地を使う」か、地図をタップして場所を選んでください'}
                 </span>
               )}
             </div>
@@ -1735,12 +1822,14 @@ export default function App({ session }) {
           {!form.isPublic && (
             <p className="form-note">非公開：一覧には出ますが、地図にピンは表示されません。</p>
           )}
+          {formMissing.length > 0 && (
+            <p className={`form-todo${form.tried ? ' form-todo-alert' : ''}`} role="status">
+              あと：{formMissing.map((k) => FIELD_LABEL[k]).join('・')} を入れてください
+            </p>
+          )}
           <div className="form-actions">
             <button
-              className="submit-button"
-              disabled={
-                !form.name.trim() || !form.text.trim() || !form.pos || (SUBTYPES[form.type] && !form.subtype)
-              }
+              className={`submit-button${formMissing.length ? ' submit-waiting' : ''}`}
               onClick={submitForm}
             >
               投稿する
@@ -1983,6 +2072,7 @@ export default function App({ session }) {
           aria-label={form ? '投稿をやめる' : '投稿する'}
           onClick={() =>
             setEmgForm(null) ||
+            (form && formDirty && !window.confirm('書きかけの投稿を消しますか？')) ||
             setForm(
               form
                 ? null
